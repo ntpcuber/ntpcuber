@@ -3,7 +3,8 @@ import cllData from '@/lib/cllData'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'NTP Cuber | 2×2 CLL Algorithms',
+  title: '2×2 CLL Algorithms',
+  alternates: { canonical: '/resources/2x2/cll' },
   description: 'Complete CLL algorithm set for 2×2 speedcubing — all 7 subsets with diagrams.',
 }
 

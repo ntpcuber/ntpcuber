@@ -2,7 +2,6 @@
 
 import { useLang } from '@/context/LanguageContext'
 import fourLLLData, { type MegaCase, type MegaGroup, type MegaSection } from '@/lib/fourLLLData'
-import type { Metadata } from 'next'
 import AlgText from '@/components/AlgText'
 
 // ─── Card ─────────────────────────────────────────────────────────────────────

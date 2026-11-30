@@ -2,9 +2,7 @@
 
 import Link from 'next/link'
 import { useLang } from '@/context/LanguageContext'
-
-const YOUTUBE_URL = 'https://www.youtube.com/@NTPCuber'
-const WCA_URL = 'https://www.worldcubeassociation.org/persons/2011MAHT02'
+import { YOUTUBE_URL, WCA_URL } from '@/lib/contact'
 
 const linkCls = 'hover:text-indigo-400 transition-colors'
 

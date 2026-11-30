@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { useLang } from '@/context/LanguageContext'
-import type { Metadata } from 'next'
 
 const content = {
   en: {

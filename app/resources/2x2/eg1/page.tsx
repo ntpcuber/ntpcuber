@@ -3,7 +3,8 @@ import eg1Data from '@/lib/eg1Data'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'NTP Cuber | 2×2 EG-1 Algorithms',
+  title: '2×2 EG-1 Algorithms',
+  alternates: { canonical: '/resources/2x2/eg1' },
   description: 'Complete EG-1 algorithm set for 2×2 speedcubing — adjacent swap cases with diagrams.',
 }
 

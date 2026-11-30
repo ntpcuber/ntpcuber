@@ -3,7 +3,8 @@ import eg2Data from '@/lib/eg2Data'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'NTP Cuber | 2×2 EG-2 / Anti-CLL Algorithms',
+  title: '2×2 EG-2 / Anti-CLL Algorithms',
+  alternates: { canonical: '/resources/2x2/eg2' },
   description: 'Complete EG-2 algorithm set for 2×2 speedcubing — diagonal swap cases with diagrams.',
 }
 
