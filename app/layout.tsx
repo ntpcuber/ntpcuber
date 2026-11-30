@@ -41,8 +41,8 @@ export const metadata: Metadata = {
     alternateLocale: ['th_TH'],
   },
   twitter: { card: 'summary_large_image' },
-  // Paste the token from Google Search Console (HTML tag method) here, then redeploy.
-  // verification: { google: 'YOUR_TOKEN' },
+  // Google Search Console ownership (HTML tag method)
+  verification: { google: '7c1ZyPA_zXY8goB7y1XCi9dsTGNSMB8MtHu98GGZZSc' },
 }
 
 const jsonLd = {
