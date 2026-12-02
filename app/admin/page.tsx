@@ -77,17 +77,10 @@ export default function AdminPage() {
       .map(u => u.user_id)
 
     if (missingIds.length > 0) {
-      const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/api/admin/users', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session?.access_token ?? ''}`,
-        },
-        body: JSON.stringify({ ids: missingIds }),
-      })
-      if (res.ok) {
-        const authUsers: { id: string; email: string; name: string }[] = await res.json()
+      const { data: authUsers } = await adminFetch<{ id: string; email: string; name: string }[]>(
+        '/api/admin/users', 'POST', { ids: missingIds },
+      )
+      if (authUsers) {
         authUsers.forEach(u => {
           if (!map[u.id]) return
           map[u.id].email = u.email
@@ -108,9 +101,30 @@ export default function AdminPage() {
     setPurchases((data||[]).map(p => ({ ...p, email: userMap[p.user_id]?.email||'—', userName: userMap[p.user_id]?.name||'—' })))
   }
 
+  // Calls an admin-only server route with the current session token.
+  // Returns the parsed JSON on success, or { error } with a readable message.
+  async function adminFetch<T = unknown>(path: string, method: string, body?: unknown): Promise<{ data?: T; error?: string }> {
+    const { data: { session } } = await supabase.auth.getSession()
+    try {
+      const res = await fetch(path, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.access_token ?? ''}`,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) return { error: (json as { error?: string } | null)?.error ?? `Request failed (${res.status})` }
+      return { data: json as T }
+    } catch {
+      return { error: 'Network error' }
+    }
+  }
+
   async function updateStatus(id: string, status: string) {
-    const { error } = await supabase.from('coaching_bookings').update({ status }).eq('id', id)
-    if (error) { showToast('Update failed'); return }
+    const { error } = await adminFetch(`/api/admin/bookings/${id}`, 'PATCH', { status })
+    if (error) { showToast('Update failed: ' + error); return }
     setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b))
     if (detail?.id === id) setDetail(d => d ? { ...d, status } : d)
     showToast('Status → ' + status)
@@ -119,10 +133,12 @@ export default function AdminPage() {
   async function grantCourse() {
     setGrantError('')
     if (!grantEmail || !grantSlug) { setGrantError('Email and slug required'); return }
-    const { data: match } = await supabase.from('coaching_bookings').select('user_id').eq('email', grantEmail).not('user_id','is',null).limit(1).maybeSingle()
-    if (!match?.user_id) { setGrantError('No account found for that email.'); return }
-    const { error } = await supabase.from('course_purchases').insert({ user_id: match.user_id, course_slug: grantSlug, amount_thb: grantAmount ? parseInt(grantAmount) : null })
-    if (error) { setGrantError(error.code === '23505' ? 'User already has this course.' : error.message); return }
+    const { error } = await adminFetch('/api/admin/purchases', 'POST', {
+      email: grantEmail,
+      slug: grantSlug,
+      amount_thb: grantAmount ? parseInt(grantAmount) : null,
+    })
+    if (error) { setGrantError(error); return }
     setGrantOpen(false); setGrantEmail(''); setGrantSlug(''); setGrantAmount('')
     showToast(`Course "${grantSlug}" granted`)
     await Promise.all([loadPurchases(), loadUsers()])
@@ -130,9 +146,10 @@ export default function AdminPage() {
 
   async function revokePurchase(id: string) {
     if (!confirm('Revoke this course purchase?')) return
-    await supabase.from('course_purchases').delete().eq('id', id)
+    const { error } = await adminFetch(`/api/admin/purchases/${id}`, 'DELETE')
+    if (error) { showToast('Revoke failed: ' + error); return }
     showToast('Purchase revoked')
-    await loadPurchases()
+    await Promise.all([loadPurchases(), loadUsers()])
   }
 
   const filteredBookings = bookings.filter(b => {
