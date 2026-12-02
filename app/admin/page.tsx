@@ -77,16 +77,25 @@ export default function AdminPage() {
       .map(u => u.user_id)
 
     if (missingIds.length > 0) {
+      const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch('/api/admin/users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.access_token ?? ''}`,
+        },
         body: JSON.stringify({ ids: missingIds }),
       })
-      const authUsers: { id: string; email: string; name: string }[] = await res.json()
-      authUsers.forEach(u => {
-        map[u.id].email = u.email
-        map[u.id].name  = u.name
-      })
+      if (res.ok) {
+        const authUsers: { id: string; email: string; name: string }[] = await res.json()
+        authUsers.forEach(u => {
+          if (!map[u.id]) return
+          map[u.id].email = u.email
+          map[u.id].name  = u.name
+        })
+      } else {
+        showToast('Could not load user emails')
+      }
     }
 
     setUsers(Object.values(map))
