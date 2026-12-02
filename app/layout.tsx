@@ -4,6 +4,7 @@ import { LanguageProvider } from '@/context/LanguageContext'
 import { ThemeProvider } from '@/context/ThemeContext'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import FloatingContact from '@/components/FloatingContact'
 import Script from 'next/script'
 import { SITE_NAME, SITE_URL } from '@/lib/site'
 import { FB_PAGE_URL, YOUTUBE_URL, WCA_URL } from '@/lib/contact'
@@ -96,6 +97,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
             <main>{children}</main>
             <Footer />
+            <FloatingContact />
             {/* <AnnouncementPill /> */}
           </LanguageProvider>
         </ThemeProvider>
