@@ -43,6 +43,10 @@ interface CoursePlayerProps {
 
 /** How long to wait for a requested play to actually start before assuming the browser blocked it. */
 const AUTOPLAY_TIMEOUT_MS = 2500;
+/** Controls fade out after this long without mouse / touch / keyboard activity while playing. */
+const CONTROLS_IDLE_MS = 5000;
+/** When the mouse leaves the video, hide a little sooner (YouTube-like). */
+const CONTROLS_LEAVE_MS = 1000;
 
 type FullscreenDoc = Document & {
   webkitFullscreenEnabled?: boolean;
@@ -107,6 +111,32 @@ export default function CoursePlayer({
   // Server snapshot is false so SSR and hydration agree; real value is read on the client.
   const fullscreenSupported = useSyncExternalStore(noopSubscribe, canFullscreen, () => false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Auto-hide: controls are "awake" after activity and go to sleep after CONTROLS_IDLE_MS.
+  const [controlsAwake, setControlsAwake] = useState(true);
+  const [keyboardFocusInControls, setKeyboardFocusInControls] = useState(false);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPointerTypeRef = useRef<string>("mouse");
+
+  const scheduleHide = useCallback((ms: number) => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => setControlsAwake(false), ms);
+  }, []);
+
+  /** Any user activity: show the controls and restart the idle timer. */
+  const wakeControls = useCallback(() => {
+    setControlsAwake(true);
+    scheduleHide(CONTROLS_IDLE_MS);
+  }, [scheduleHide]);
+
+  const hideControlsNow = useCallback(() => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    setControlsAwake(false);
+  }, []);
+
+  useEffect(() => () => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+  }, []);
 
   // ── Autoplay watchdog ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -177,6 +207,8 @@ export default function CoursePlayer({
     setIsPlaying(true);
     setWantPlaying(true);
     setPlayBlocked(false);
+    // Start (or restart) the idle countdown whenever playback (re)starts.
+    wakeControls();
   };
 
   const handlePause = () => {
@@ -246,12 +278,52 @@ export default function CoursePlayer({
 
   const silent = prefs.muted || prefs.volume === 0;
   const showOverlay = !isPlaying && !playBlocked;
-  const controlsPinned = !isPlaying || speedMenuOpen;
+  // Never hide while paused/loading/ended, with the speed menu open, or for keyboard users.
+  const controlsPinned = !isPlaying || speedMenuOpen || keyboardFocusInControls;
+  const controlsVisible = controlsPinned || controlsAwake;
+
+  // ── Activity layer (sits over the YouTube iframe while playing) ─────────────
+  // The iframe is cross-origin, so mouse moves and taps inside it never reach this page.
+  // This transparent layer catches them instead.
+  const handleLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    lastPointerTypeRef.current = e.pointerType;
+  };
+  const handleLayerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") wakeControls();
+  };
+  // Leaving the whole player (not just moving onto the controls) hides sooner.
+  const handleContainerPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && isPlaying) scheduleHide(CONTROLS_LEAVE_MS);
+  };
+  const handleLayerClick = () => {
+    if (lastPointerTypeRef.current === "mouse") {
+      // Desktop: click the video to pause/play, like YouTube.
+      togglePlay();
+      wakeControls();
+    } else if (controlsAwake) {
+      // Touch: tap toggles the controls; it never pauses.
+      hideControlsNow();
+    } else {
+      wakeControls();
+    }
+  };
+
+  const handleControlsFocus = (e: React.FocusEvent<HTMLDivElement>) => {
+    // Only keyboard focus pins the controls; a mouse click on a button shouldn't.
+    if (e.target.matches(":focus-visible")) setKeyboardFocusInControls(true);
+  };
+  const handleControlsBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setKeyboardFocusInControls(false);
+      wakeControls();
+    }
+  };
 
   return (
     <div
       ref={containerRef}
-      className="relative aspect-video bg-black rounded-xl overflow-hidden group shadow-2xl [&:fullscreen]:rounded-none"
+      className="relative aspect-video bg-black rounded-xl overflow-hidden shadow-2xl [&:fullscreen]:rounded-none"
+      onPointerLeave={handleContainerPointerLeave}
     >
       <ReactPlayer
         ref={playerRef}
@@ -276,6 +348,17 @@ export default function CoursePlayer({
         }}
       />
 
+      {/* Activity layer while playing — hides the cursor along with the controls */}
+      {isPlaying && !playBlocked && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 z-10 ${controlsVisible ? "cursor-pointer" : "cursor-none"}`}
+          onPointerDown={handleLayerPointerDown}
+          onPointerMove={handleLayerPointerMove}
+          onClick={handleLayerClick}
+        />
+      )}
+
       {/* Click-to-play overlay: shown whenever the video is not actually playing */}
       {showOverlay && (
         <button
@@ -294,12 +377,19 @@ export default function CoursePlayer({
         </button>
       )}
 
-      {/* Bottom controls — always visible on mobile and while paused; hover-reveal on desktop while playing */}
+      {/* Bottom controls — auto-hide after CONTROLS_IDLE_MS of inactivity while playing */}
       <div
-        className={`absolute bottom-0 left-0 right-0 px-3 pb-3 pt-8 bg-gradient-to-t from-black/90 via-black/60 to-transparent transition-opacity z-20 ${
-          controlsPinned ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
+        className={`absolute bottom-0 left-0 right-0 px-3 pb-3 pt-8 bg-gradient-to-t from-black/90 via-black/60 to-transparent transition-opacity duration-300 z-20 ${
+          // The gradient padding is click-through (so taps reach the video on small screens);
+          // only the actual control rows catch pointer events, and only while visible.
+          controlsVisible ? "opacity-100 pointer-events-none [&>*]:pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
         onClick={(e) => e.stopPropagation()}
+        onPointerMove={wakeControls}
+        onPointerDown={wakeControls}
+        onKeyDown={wakeControls}
+        onFocus={handleControlsFocus}
+        onBlur={handleControlsBlur}
       >
         {/* Seek bar */}
         <div className="flex items-center mb-2">
