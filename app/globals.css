@@ -78,3 +78,66 @@ html {
   animation: spin-gradient 3s linear infinite;
   pointer-events: none;
 }
+/* Course player range inputs (seek bar + volume).
+   The filled part is driven by the --progress custom property set inline. */
+.player-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem; /* tall hit area; the visible track is drawn below */
+  background: transparent;
+  cursor: pointer;
+}
+.player-range:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.player-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #3b82f6 0%,
+    #3b82f6 var(--progress, 0%),
+    rgba(255, 255, 255, 0.3) var(--progress, 0%),
+    rgba(255, 255, 255, 0.3) 100%
+  );
+}
+.player-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.player-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: #3b82f6;
+}
+.player-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px; /* centre on the 4px track */
+  border-radius: 9999px;
+  background: #ffffff;
+  border: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.6);
+  transition: transform 0.15s;
+}
+.player-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.6);
+}
+.player-range:hover::-webkit-slider-thumb,
+.player-range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.player-range:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
