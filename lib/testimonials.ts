@@ -8,13 +8,6 @@ export interface Testimonial {
 
 const testimonials: Testimonial[] = [
   {
-    name: 'Krittamuk R.',
-    service: 'Live 1-on-1 Session (1 Hour)',
-    rating: 5,
-    quoteEn: 'After finishing class, I feel like I gained so many insights to help me keep improving. The teaching style was super easy to follow and every little detail was explained so clearly. Once I save up enough money I’ll buy this class again',
-    quoteTh: 'หลังจากเรียนจบคลาสวันนี้ ผมรู้สึกว่าได้ความเข้าใจใหม่มากมายที่ช่วยให้ผมพัฒนาตัวเองต่อไปได้อย่างต่อเนื่อง สไตล์การสอนเข้าใจง่ายมาก และอธิบายรายละเอียดเล็ก ๆ ทุกอย่างชัดเจนมาก ผมจะเก็บเงินให้พอแล้วค่อยซื้อคลาสนี้อีกแน่นอน',
-  },
-  {
     name: 'Pornpat W.',
     service: 'Mastery Pack Live 1-on-1 (4 Sessions)',
     rating: 5,
@@ -36,11 +29,25 @@ const testimonials: Testimonial[] = [
     quoteTh: 'จากที่ผมได้เรียนรู้อัลกอริทึมของ Sarah’s Advanced รู้สึกว่าสนุกและมีประโยชน์มาก สอนเข้าใจง่ายและละเอียด ทำให้ผมสามารถจำและทำอัลกอริทึมได้ดีขึ้นครับ',
   },
   {
+    name: 'Krittamuk R.',
+    service: 'Live 1-on-1 Session (1 Hour)',
+    rating: 5,
+    quoteEn: 'After finishing class, I feel like I gained so many insights to help me keep improving. The teaching style was super easy to follow and every little detail was explained so clearly. Once I save up enough money I’ll buy this class again',
+    quoteTh: 'หลังจากเรียนจบคลาสวันนี้ ผมรู้สึกว่าได้ความเข้าใจใหม่มากมายที่ช่วยให้ผมพัฒนาตัวเองต่อไปได้อย่างต่อเนื่อง สไตล์การสอนเข้าใจง่ายมาก และอธิบายรายละเอียดเล็ก ๆ ทุกอย่างชัดเจนมาก ผมจะเก็บเงินให้พอแล้วค่อยซื้อคลาสนี้อีกแน่นอน',
+  },
+  {
     name: 'Chawanwit C.',
     service: 'Video Critique (Video Analysis)',
     rating: 5,
     quoteEn: 'Provides clear, detailed explanations that are easy to understand, and pinpoints strengths and weaknesses so thoroughly I discovered things about my own performance I hadn\'t noticed.',
     quoteTh: 'อธิบายละเอียดและเข้าใจง่ายมากครับ บอกจุดอ่อนและจุดแข็งอย่างชัดเจนละเอียดถึงขั้นที่ตัวเองยังไม่รู้เลยครับ',
+  },
+  {
+    name: 'Naboon S.',
+    service: 'Live 1-on-1 Session (1 Hour)',
+    rating: 5,
+    quoteEn: 'Coach Jashan explains things in a way that’s easy to understand and is really friendly and approachable. It helped me so much!',
+    quoteTh: 'พี่จาชั่นสอนเข้าใจง่ายและเป็นกันเองมากครับ ช่วยผมได้เยอะเลย',
   },
 ]
 
