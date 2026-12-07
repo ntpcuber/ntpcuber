@@ -75,6 +75,7 @@ const translations: Record<string, {
   promoReturnTitle: string; promoReturnBody: Fmt
   promoTerms: (lastDay: string, single: string, pack: string) => string
   promoPackFaq: (date: string) => string
+  promoUseByPack: (date: string) => string; promoUseBySingle: (date: string) => string; promoCardUseBy: (date: string) => string
   previewNote: (d: string) => string
   errPriceChanged: Fmt; errNotEligible: string
   tabCritique: string; tabLive: string; tabPack: string
@@ -120,6 +121,9 @@ const translations: Record<string, {
     promoReturnBody: p => `You get the ${p} promo price too.`,
     promoTerms: (lastDay, single, pack) => `Promo prices apply to bookings paid by ${lastDay}. Single sessions must be used by ${single} and Mastery Pack sessions by ${pack}.`,
     promoPackFaq: date => ` Packs bought at the promo price must be used by ${date}.`,
+    promoUseByPack: date => `Promo price: all 4 Mastery Pack sessions must be completed by ${date}.`,
+    promoUseBySingle: date => `Promo price: this session must be used by ${date}.`,
+    promoCardUseBy: date => `Complete all 4 sessions by ${date}`,
     previewNote: d => `Preview: showing prices for ${d} (Bangkok time). Only on preview and local builds.`,
     errPriceChanged: p => `Your booking wasn't saved because the price changed to ${p} while you were booking. If you've already paid, message us on Facebook and we'll sort it out.`,
     errNotEligible: "The returning-client rate isn't available for this account. Please choose the regular 1-hour session.",
@@ -262,6 +266,9 @@ const translations: Record<string, {
     promoReturnBody: p => `ลูกค้าเก่าได้ราคาโปรโมชัน ${p} เช่นกัน`,
     promoTerms: (lastDay, single, pack) => `ราคาโปรโมชันใช้กับการจองที่ชำระเงินภายใน ${lastDay} คลาสรายครั้งต้องใช้ภายใน ${single} และแพ็กเกจเชี่ยวชาญต้องใช้ภายใน ${pack}`,
     promoPackFaq: date => ` แพ็กเกจที่ซื้อในราคาโปรโมชันต้องใช้ให้ครบภายใน ${date}`,
+    promoUseByPack: date => `ราคาโปรโมชัน: ต้องเรียนแพ็กเกจเชี่ยวชาญให้ครบทั้ง 4 ครั้งภายใน ${date}`,
+    promoUseBySingle: date => `ราคาโปรโมชัน: ต้องใช้สิทธิ์คลาสนี้ภายใน ${date}`,
+    promoCardUseBy: date => `เรียนให้ครบ 4 ครั้งภายใน ${date}`,
     previewNote: d => `โหมดตัวอย่าง: แสดงราคาของวันที่ ${d} (เวลาไทย) เห็นเฉพาะเวอร์ชันทดสอบเท่านั้น`,
     errPriceChanged: p => `การจองยังไม่ถูกบันทึก เพราะราคาเปลี่ยนเป็น ${p} ระหว่างที่คุณกำลังจอง หากชำระเงินแล้ว กรุณาทักมาทางเพจ Facebook เราจะช่วยดำเนินการให้`,
     errNotEligible: 'บัญชีนี้ยังใช้ราคาลูกค้าเก่าไม่ได้ กรุณาเลือกคลาส 1 ชั่วโมงราคาปกติ',
@@ -977,6 +984,11 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                           {isPromo ? trans.packSavingDescPromo(fmt(regularSingle)) : trans.packSavingDesc}
                         </div>
                       )}
+                      {isMastery && isPromo && (
+                        <div className="text-sm font-semibold text-amber-700 dark:text-amber-300 mt-1">
+                          {trans.promoCardUseBy(dates.useByPack)}
+                        </div>
+                      )}
                       {nextPrice !== null && nextPrice !== price && (
                         <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                           {trans.promoRise(dates.nextStart, fmt(nextPrice))}
@@ -1260,6 +1272,18 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                   )}
 
                   <div className="space-y-6">
+                    {/* Promo bookings: remind the use-by date before paying */}
+                    {selectedCode && compareAt[selectedCode] !== undefined && (
+                      <p className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
+                        <span aria-hidden="true">📅</span>
+                        <span>
+                          {selectedCode === 'pack_4'
+                            ? trans.promoUseByPack(dates.useByPack)
+                            : trans.promoUseBySingle(dates.useBySingle)}
+                        </span>
+                      </p>
+                    )}
+
                     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 text-center shadow-sm dark:shadow-none">
                       <h3 className="text-xl font-bold mb-6">{trans.paymentInstruction}</h3>
                       {selectedAmount !== null && (
