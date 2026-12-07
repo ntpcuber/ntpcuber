@@ -134,7 +134,7 @@ export interface PricingSnapshot {
   }>
 }
 
-function fmtDate(iso: string | null, lang: Lang, minusOneDay = false) {
+export function fmtDate(iso: string | null, lang: Lang, minusOneDay = false) {
   if (!iso) return ''
   const d = new Date(Date.parse(iso) - (minusOneDay ? 24 * 60 * 60 * 1000 : 0))
   return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
@@ -185,4 +185,29 @@ export function getPricingSnapshot(now: Date): PricingSnapshot {
 
 export function formatBaht(n: number) {
   return '฿' + n.toLocaleString('en-US')
+}
+
+// ─── Use-by dates for promo bookings (student dashboard) ─────────────────────
+
+/**
+ * If a saved booking was bought at a promo price, returns the ISO date it must
+ * be used by (PROMO_USE_BY), otherwise null. Matches on the English service
+ * name saved by /api/bookings, the amount, and when it was booked.
+ */
+export function promoUseBy(service: string, amount: number | null | undefined, bookedAt: string): string | null {
+  const code = SERVICE_CODES.find(c => SERVICE_NAME_EN[c] === service)
+  if (!code || typeof amount !== 'number') return null
+
+  const t = Date.parse(bookedAt)
+  for (let i = 0; i < PERIODS.length; i++) {
+    const p = PERIODS[i]
+    if (!p.promo) continue
+    const regular = [...PERIODS.slice(0, i)].reverse().find(q => !q.promo)?.prices ?? STANDARD
+    const end = PERIODS[i + 1] ? startMs(PERIODS[i + 1]) + PRICE_CHANGE_GRACE_MS : Infinity
+    const inWindow = t >= startMs(p) && t < end
+    if (inWindow && amount === p.prices[code] && p.prices[code] < regular[code]) {
+      return code === 'pack_4' ? PROMO_USE_BY.pack : PROMO_USE_BY.single
+    }
+  }
+  return null
 }

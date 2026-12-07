@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getUser, supabase } from '@/lib/supabase'
 import type { User } from '@supabase/supabase-js'
+import { useLang } from '@/context/LanguageContext'
+import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
@@ -27,6 +29,7 @@ function Sk({ className = '' }: { className?: string }) {
 
 export default function DashboardPage() {
   const router = useRouter()
+  const { lang } = useLang()
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState<Purchase[]>([])
@@ -248,6 +251,10 @@ export default function DashboardPage() {
               {bookings.map(b => {
                 const s = statusStyles[b.status] || statusStyles.pending
                 const date = new Date(b.booked_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+                // Promo bookings that are still open show their use-by date
+                const useBy = b.status === 'pending' || b.status === 'confirmed'
+                  ? promoUseBy(b.service, b.amount_thb, b.booked_at)
+                  : null
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -261,6 +268,18 @@ export default function DashboardPage() {
                       </div>
                       <p className="text-xs text-neutral-500">{date}</p>
                       {b.amount_thb && <p className="text-xs text-neutral-500 mt-1">💳 ฿{b.amount_thb}</p>}
+                      {useBy && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
+                          <span aria-hidden="true">📅</span>
+                          {useBy === PROMO_USE_BY.pack
+                            ? (lang === 'th'
+                                ? `ราคาโปรโมชัน · เรียนให้ครบ 4 ครั้งภายใน ${fmtDate(useBy, 'th')}`
+                                : `Promo price · complete all 4 sessions by ${fmtDate(useBy, 'en')}`)
+                            : (lang === 'th'
+                                ? `ราคาโปรโมชัน · ใช้สิทธิ์ภายใน ${fmtDate(useBy, 'th')}`
+                                : `Promo price · use by ${fmtDate(useBy, 'en')}`)}
+                        </p>
+                      )}
                     </div>
                     {b.video_link && (
                       <a href={b.video_link} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 transition">Video ↗</a>
