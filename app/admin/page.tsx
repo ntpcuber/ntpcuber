@@ -4,17 +4,21 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, getUser } from '@/lib/supabase'
+import {
+  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fromBangkokInput, isLiveService, sessionsTotal, toBangkokInput,
+} from '@/lib/coaching/status'
 
 interface Booking {
   id: string; name: string; email: string; service: string; wca_event?: string
   available_days?: string[]; booked_at: string; amount_thb?: number; status: string
   video_link?: string; preferred_time?: string; secondary_time?: string; goal?: string
+  meet_link?: string | null; session_at?: string | null; sessions_used?: number
 }
+type BookingPatch = Partial<Pick<Booking, 'status' | 'meet_link' | 'session_at' | 'sessions_used'>>
 interface Purchase { id: string; user_id: string; course_slug: string; purchased_at: string; amount_thb?: number; email?: string; userName?: string }
 interface UserRow { user_id: string; name: string; email: string; joined: string; bookings: number; courses: number }
 
 type Tab = 'bookings' | 'users' | 'courses'
-const STATUSES = ['pending','confirmed','completed','cancelled'] as const
 
 export default function AdminPage() {
   const router = useRouter()
@@ -122,12 +126,19 @@ export default function AdminPage() {
     }
   }
 
-  async function updateStatus(id: string, status: string) {
-    const { error } = await adminFetch(`/api/admin/bookings/${id}`, 'PATCH', { status })
-    if (error) { showToast('Update failed: ' + error); return }
-    setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b))
-    if (detail?.id === id) setDetail(d => d ? { ...d, status } : d)
-    showToast('Status → ' + status)
+  // Saves any of status / meet_link / session_at / sessions_used and merges the
+  // server's answer (it may also move the status when the counter changes).
+  async function updateBooking(id: string, patch: BookingPatch, okMsg: string): Promise<boolean> {
+    const { data, error } = await adminFetch<BookingPatch>(`/api/admin/bookings/${id}`, 'PATCH', patch)
+    if (error || !data) { showToast('Update failed: ' + (error ?? 'no response')); return false }
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, ...data } : b))
+    setDetail(d => d?.id === id ? { ...d, ...data } : d)
+    showToast(okMsg)
+    return true
+  }
+
+  function updateStatus(id: string, status: string) {
+    return updateBooking(id, { status }, 'Status → ' + status)
   }
 
   async function grantCourse() {
@@ -170,6 +181,7 @@ export default function AdminPage() {
   const statusBadgeClass: Record<string,string> = {
     pending:   'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
     confirmed: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30',
+    ongoing:   'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/30',
     completed: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30',
     cancelled: 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border-neutral-300 dark:border-neutral-700',
   }
@@ -289,7 +301,16 @@ export default function AdminPage() {
                       ) : filteredBookings.map(b => (
                         <tr key={b.id} className="border-b border-neutral-200 hover:bg-neutral-200/60 cursor-pointer dark:border-[#1a1f1f] dark:hover:bg-white/[0.018]" onClick={() => setDetail(b)}>
                           <td className="px-4 py-3"><p className="font-semibold text-neutral-900 text-[13px] dark:text-white">{b.name}</p><p className="font-mono text-[11px] text-neutral-500 dark:text-[#4a5252]">{b.email}</p></td>
-                          <td className="px-4 py-3 text-[13px] text-neutral-800 dark:text-[#d4d8d8]">{b.service}</td>
+                          <td className="px-4 py-3 text-[13px] text-neutral-800 dark:text-[#d4d8d8]">
+                            {b.service}
+                            {(sessionsTotal(b.service) > 1 || b.meet_link) && (
+                              <p className="font-mono text-[10px] text-neutral-500 dark:text-[#4a5252] mt-0.5">
+                                {sessionsTotal(b.service) > 1 && `${b.sessions_used ?? 0}/${sessionsTotal(b.service)} sessions`}
+                                {sessionsTotal(b.service) > 1 && b.meet_link && ' · '}
+                                {b.meet_link && 'Meet link ✓'}
+                              </p>
+                            )}
+                          </td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{b.wca_event || '—'}</td>
                           <td className="px-4 py-3 text-[11px] text-neutral-500 dark:text-[#4a5252]">{b.available_days?.join(', ') || '—'}</td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{new Date(b.booked_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'})}</td>
@@ -405,6 +426,7 @@ export default function AdminPage() {
                 <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
               )}
             </div>
+            <SessionEditor key={detail.id} booking={detail} onSave={updateBooking} />
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#4a5252]">Status</span>
@@ -449,6 +471,79 @@ export default function AdminPage() {
       {toast && (
         <div className="fixed bottom-6 right-4 sm:right-6 left-4 sm:left-auto bg-white border border-neutral-200 text-green-700 font-mono text-[11px] px-4 py-2.5 rounded-lg z-50 shadow-xl dark:bg-[#111] dark:border-[#242b2b] dark:text-green-400 text-center sm:text-left">
           {toast}
+        </div>
+      )}
+    </div>
+  )
+}
+// Meet link, session time and the sessions counter, inside the booking detail modal.
+// Keyed by booking id, so the drafts reset when another booking is opened.
+function SessionEditor({ booking, onSave }: {
+  booking: Booking
+  onSave: (id: string, patch: BookingPatch, okMsg: string) => Promise<boolean>
+}) {
+  const [link, setLink] = useState(booking.meet_link ?? '')
+  const [time, setTime] = useState(toBangkokInput(booking.session_at))
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const total = sessionsTotal(booking.service)
+  const used = booking.sessions_used ?? 0
+  const live = isLiveService(booking.service)
+  const dirty = link.trim() !== (booking.meet_link ?? '') || time !== toBangkokInput(booking.session_at)
+
+  async function save() {
+    setErr('')
+    const trimmed = link.trim()
+    if (trimmed && !MEET_LINK_RE.test(trimmed)) { setErr('Paste a Google Meet link, e.g. https://meet.google.com/abc-defg-hij'); return }
+    setSaving(true)
+    const ok = await onSave(booking.id, { meet_link: trimmed || null, session_at: fromBangkokInput(time) || null }, 'Session details saved')
+    setSaving(false)
+    if (ok) setLink(trimmed)
+  }
+
+  async function step(delta: number) {
+    setSaving(true)
+    await onSave(booking.id, { sessions_used: used + delta }, `Sessions → ${used + delta}/${total}`)
+    setSaving(false)
+  }
+
+  const inputCls = 'bg-white border border-neutral-300 text-neutral-900 px-3 py-2 rounded-lg text-[13px] outline-none focus:border-green-500 w-full dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8]'
+  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#4a5252]'
+  const btnCls = 'w-8 h-8 border border-neutral-300 rounded-lg text-[14px] font-bold text-neutral-700 hover:text-neutral-900 disabled:opacity-40 dark:border-[#242b2b] dark:text-[#d4d8d8] dark:hover:text-white'
+
+  return (
+    <div className="pt-4 mb-5 border-t border-neutral-200 dark:border-[#1a1f1f] space-y-4">
+      {live && (
+        <>
+          <div>
+            <label className={labelCls} htmlFor="meet-link">Google Meet link</label>
+            <input id="meet-link" type="url" value={link} onChange={e => setLink(e.target.value)}
+              placeholder="https://meet.google.com/abc-defg-hij" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="session-at">Session date &amp; time (Bangkok)</label>
+            <input id="session-at" type="datetime-local" value={time} onChange={e => setTime(e.target.value)} className={inputCls} />
+          </div>
+          {err && <p className="text-red-600 font-mono text-[11px] dark:text-red-400">{err}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">Shown on the student&apos;s dashboard while the booking is confirmed or ongoing.</p>
+            <button onClick={save} disabled={!dirty || saving}
+              className="shrink-0 px-4 py-1.5 bg-green-100 border border-green-300 text-green-700 rounded-lg text-[12px] font-semibold disabled:opacity-40 dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400">
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </>
+      )}
+      {total > 1 && (
+        <div>
+          <span className={labelCls}>Sessions done</span>
+          <div className="flex items-center gap-3">
+            <button onClick={() => step(-1)} disabled={saving || used <= 0} className={btnCls} aria-label="One session fewer">−</button>
+            <span className="font-mono text-[15px] font-bold text-neutral-900 dark:text-white min-w-[3ch] text-center">{used}/{total}</span>
+            <button onClick={() => step(1)} disabled={saving || used >= total} className={btnCls} aria-label="One more session done">+</button>
+          </div>
+          <p className="text-[11px] text-neutral-500 dark:text-[#4a5252] mt-1.5">Status follows the counter: some done → ongoing, all done → completed.</p>
         </div>
       )}
     </div>
