@@ -9,10 +9,11 @@ import { PAID_STATUSES } from '@/lib/coaching/status'
 import {
   SERVICE_NAME_EN, acceptedAmounts, isCritique, isServiceCode, priceAt,
 } from '@/lib/coaching/pricing'
+import { isFreeSlot, toSlotIso } from '@/lib/coaching/slots'
+import { isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
 
 const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
-const DAYS = ['Mon', 'Fri', 'Sat', 'Sun']
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_RECEIPT_BASE64 = 3_000_000 // ~2.2 MB of image data
 
@@ -62,9 +63,7 @@ export async function POST(req: Request) {
   const critique = isCritique(code)
   let videoLink: string | null = null
   let wcaEvent: string | null = null
-  let availableDays: string[] | null = null
-  let preferredTime: string | null = null
-  let secondaryTime: string | null = null
+  let slotStart: string | null = null      // "2026-12-20T14:00:00+07:00"
   let goal: string | null = null
 
   if (critique) {
@@ -74,17 +73,9 @@ export async function POST(req: Request) {
     wcaEvent = str(body.wcaEvent, 50)
     if (!wcaEvent || !WCA_EVENTS.includes(wcaEvent)) return jsonError('Please choose a WCA event', 400)
 
-    const days = body.availableDays
-    if (!Array.isArray(days) || days.length === 0 || !days.every(d => typeof d === 'string' && DAYS.includes(d))) {
-      return jsonError('Please choose at least one day', 400)
-    }
-    availableDays = [...new Set(days as string[])]
-
-    preferredTime = str(body.preferredTime, 5)
-    secondaryTime = str(body.secondaryTime, 5)
-    if (!preferredTime || !TIME_RE.test(preferredTime) || !secondaryTime || !TIME_RE.test(secondaryTime)) {
-      return jsonError('Please choose your preferred times', 400)
-    }
+    const slot = str(body.slotStart, 40)
+    if (!slot || Number.isNaN(Date.parse(slot))) return jsonError('Please choose a session time', 400)
+    slotStart = toSlotIso(Date.parse(slot))
 
     const g = optStr(body.goal, 1000)
     if (g === undefined) return jsonError('Goal is too long', 400)
@@ -118,6 +109,28 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'price_changed', amount: priceAt(code, now) }, { status: 409 })
   }
 
+  // ── Session time: must still be free ───────────────────────────────────────
+  const input = slotStart ? slotInput(code, new Date(), now, []) : null
+  if (slotStart && input) {
+    const { busy, missingTable, error } = await loadBusy(admin, new Date())
+    if (missingTable) return jsonError('setup_required', 503)
+    if (error) {
+      console.error('Loading sessions failed:', error)
+      return jsonError('save_failed', 500)
+    }
+    if (!isFreeSlot(slotStart, { ...input, busy })) {
+      return NextResponse.json({ error: 'slot_taken' }, { status: 409 })
+    }
+  }
+  const startMs = slotStart ? Date.parse(slotStart) : 0
+  const endMs = input ? startMs + input.durationMin * 60_000 : 0
+  // Older admin views and the Apps Script sheet read these columns.
+  const availableDays = slotStart ? [WEEKDAYS[new Date(startMs + 7 * 3_600_000).getUTCDay()]] : null
+  const preferredTime = slotStart ? slotStart.slice(11, 16) : null
+  const slotLabel = slotStart
+    ? `${slotStart.slice(0, 10)} ${preferredTime}–${toSlotIso(endMs).slice(11, 16)} (Bangkok)`
+    : ''
+
   // ── Save: the database is the source of truth ──────────────────────────────
   const { data: saved, error: dbError } = await admin
     .from('coaching_bookings')
@@ -130,9 +143,9 @@ export async function POST(req: Request) {
       video_link:     videoLink,
       available_days: availableDays,
       preferred_time: preferredTime,
-      secondary_time: secondaryTime,
       goal,
       amount_thb:     expectedAmount,
+      ...(slotStart ? { session_at: new Date(startMs).toISOString() } : {}),
     })
     .select('id')
     .single()
@@ -140,6 +153,22 @@ export async function POST(req: Request) {
   if (dbError || !saved) {
     console.error('Booking insert failed:', dbError)
     return jsonError('save_failed', 500)
+  }
+
+  // ── Reserve the slot. The database refuses overlaps, so if another student
+  //    got there a moment earlier, undo the booking and ask for another time.
+  if (slotStart) {
+    const { error: sessionError } = await admin.from('coaching_sessions').insert({
+      booking_id: saved.id,
+      starts_at:  new Date(startMs).toISOString(),
+      ends_at:    new Date(endMs).toISOString(),
+    })
+    if (sessionError) {
+      await admin.from('coaching_bookings').delete().eq('id', saved.id)
+      if (isOverlap(sessionError)) return NextResponse.json({ error: 'slot_taken' }, { status: 409 })
+      console.error('Session insert failed for booking', saved.id, sessionError)
+      return jsonError(isMissingTable(sessionError) ? 'setup_required' : 'save_failed', 500)
+    }
   }
 
   // ── Notify Apps Script (sheet / email). Best-effort: the booking is already saved.
@@ -157,8 +186,9 @@ export async function POST(req: Request) {
           amount:        expectedAmount,
           goal:          goal ?? '',
           availableDate: availableDays ?? '',
-          preferredTime: preferredTime ?? '',
-          secondaryTime: secondaryTime ?? '',
+          preferredTime: slotLabel || (preferredTime ?? ''),
+          secondaryTime: '',
+          sessionStart:  slotStart ?? '',
           videoLink:     videoLink ?? '',
           wcaEvent:      wcaEvent ?? '',
           receiptData,

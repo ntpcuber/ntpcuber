@@ -9,17 +9,12 @@ import TestimonialsStack from '@/components/TestimonialsStack'
 import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
+import SlotPicker, { fmtSlotRange } from '@/components/SlotPicker'
 import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
 const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
-const DAYS = [
-  { value: 'Mon', en: 'Mon', th: 'จันทร์' },
-  { value: 'Fri', en: 'Fri', th: 'ศุกร์' },
-  { value: 'Sat', en: 'Sat', th: 'เสาร์' },
-  { value: 'Sun', en: 'Sun', th: 'อาทิตย์' },
-]
 
 const TABS = [
   { id: 'critique', label: 'tabCritique' },
@@ -81,7 +76,8 @@ const translations: Record<string, {
   tabCritique: string; tabLive: string; tabPack: string
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
-  errSave: string; errFileTooLarge: string; errPickDay: string; errSameTime: string
+  errSave: string; errFileTooLarge: string; errPickSlot: string; errSlotTaken: string
+  slotChosen: string; receiptAttached: string
   stepService: string; stepDetails: string; stepPayment: string; btnBack: string; btnNext: string
   howTitle: string; howSteps: { title: string; desc: string }[]
   faqTitle: string; faqItems: { q: string; a: string; packExpiry?: boolean }[]; faqMore: string; faqMoreLink: string
@@ -146,8 +142,10 @@ const translations: Record<string, {
     successDashboard: 'View my bookings',
     errSave: "Something went wrong and your booking wasn't saved. Please try again, or message me on Facebook.",
     errFileTooLarge: 'File is too large! Please upload an image smaller than 2MB.',
-    errPickDay: 'Please select at least one available day.',
-    errSameTime: 'Primary and secondary time cannot be the same.',
+    errPickSlot: 'Please choose a date and start time.',
+    errSlotTaken: 'Sorry, someone just booked that time. Please choose another one. Your receipt is kept.',
+    slotChosen: 'Your session',
+    receiptAttached: 'Receipt attached:',
     stepService: 'Service', stepDetails: 'Details', stepPayment: 'Payment',
     btnBack: 'Back', btnNext: 'Next',
     howTitle: 'How it works',
@@ -291,8 +289,10 @@ const translations: Record<string, {
     successDashboard: 'ดูการจองของฉัน',
     errSave: 'เกิดข้อผิดพลาด การจองของคุณยังไม่ถูกบันทึก กรุณาลองใหม่อีกครั้ง หรือทักมาทางเพจ Facebook',
     errFileTooLarge: 'ไฟล์มีขนาดใหญ่เกินไป! กรุณาแนบรูปภาพที่มีขนาดไม่เกิน 2MB',
-    errPickDay: 'กรุณาเลือกวันที่สะดวกอย่างน้อย 1 วัน',
-    errSameTime: 'เวลาหลักและเวลาสำรองต้องไม่ซ้ำกัน',
+    errPickSlot: 'กรุณาเลือกวันและเวลาเริ่มเรียน',
+    errSlotTaken: 'ขออภัย เวลานี้เพิ่งถูกจองไป กรุณาเลือกเวลาอื่น (สลิปที่แนบไว้ยังอยู่)',
+    slotChosen: 'เวลาเรียนของคุณ',
+    receiptAttached: 'แนบสลิปแล้ว:',
     stepService: 'บริการ', stepDetails: 'รายละเอียด', stepPayment: 'ชำระเงิน',
     btnBack: 'ย้อนกลับ', btnNext: 'ถัดไป',
     howTitle: 'ขั้นตอนการใช้บริการ',
@@ -380,16 +380,6 @@ const translations: Record<string, {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function generateTimes(startHour: number): string[] {
-  const opts: string[] = []
-  for (let h = startHour; h <= 23; h++) {
-    for (const m of ['00', '30']) {
-      opts.push(`${String(h).padStart(2, '0')}:${m}`)
-    }
-  }
-  return opts
-}
 
 // Turns **text** into bold text
 function renderBold(text: string) {
@@ -517,9 +507,9 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const [selectedService, setSelectedService] = useState('')
   const [videoLink, setVideoLink] = useState('')
   const [wcaEvent, setWcaEvent] = useState('')
-  const [selectedDays, setSelectedDays] = useState<string[]>([])
-  const [preferredTime, setPreferredTime] = useState('')
-  const [secondaryTime, setSecondaryTime] = useState('')
+  const [slotStart, setSlotStart] = useState('')          // "2026-12-20T14:00:00+07:00"
+  const [slotMinutes, setSlotMinutes] = useState(60)
+  const [slotsReload, setSlotsReload] = useState(0)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [goal, setGoal] = useState('')
@@ -531,7 +521,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   // UI state
   const [activeTab, setActiveTab] = useState<'critique' | 'live' | 'pack'>('critique')
   const [submitted, setSubmitted] = useState(false)
-  const [daysError, setDaysError] = useState(false)
+  const [slotError, setSlotError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'error' | 'success' } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -551,12 +541,6 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const progressMode: ProgressMode = !selectedService ? 1 : isCritique ? 2 : 3
   const selectedAmount = selectedCode ? prices[selectedCode] : null
   const qrSrc = selectedAmount ? `https://promptpay.io/0868545948/${selectedAmount}.png` : '/image/qr_payment.jpeg'
-
-  // Time options
-  const hasWeekend = selectedDays.some(d => d === 'Sat' || d === 'Sun')
-  const hasWeekday = selectedDays.some(d => d === 'Mon' || d === 'Fri')
-  const timeStartHour = hasWeekend && !hasWeekday ? 14 : 19
-  const timeOptions = generateTimes(timeStartHour)
 
   // Return-client rate: only for eligible accounts, and only while it's actually cheaper
   const returnRateAvailable = returnDiscount > 0
@@ -591,13 +575,6 @@ export default function CoachingClient({ pricing, pricingPreview }: {
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset invalid times when days change
-  useEffect(() => {
-    const startH = selectedDays.some(d => d === 'Sat' || d === 'Sun') ? 14 : 19
-    if (preferredTime && parseInt(preferredTime.split(':')[0]) < startH) setPreferredTime('')
-    if (secondaryTime && parseInt(secondaryTime.split(':')[0]) < startH) setSecondaryTime('')
-  }, [selectedDays]) // eslint-disable-line react-hooks/exhaustive-deps
-
   async function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null
     setReceiptFile(file)
@@ -628,7 +605,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
 
     const MAX_SIZE = 2 * 1024 * 1024
     if (receiptFile && receiptFile.size > MAX_SIZE) { showToast(trans.errFileTooLarge); return }
-    if (!isCritique && selectedDays.length === 0)   { showToast(trans.errPickDay); return }
+    if (!isCritique && !slotStart)                  { showToast(trans.errPickSlot); goToStep(2); return }
     if (!selectedCode || selectedAmount === null) return
 
     setSubmitting(true)
@@ -650,9 +627,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
           name, email,
           videoLink:      isCritique ? videoLink : undefined,
           wcaEvent:       isCritique ? undefined : wcaEvent,
-          availableDays:  isCritique ? undefined : selectedDays,
-          preferredTime:  isCritique ? undefined : preferredTime,
-          secondaryTime:  isCritique ? undefined : secondaryTime,
+          slotStart:      isCritique ? undefined : slotStart,
           goal:           isCritique ? undefined : goal,
           receiptData:    cachedReceipt,
           receiptName:    receiptFile ? receiptFile.name.replace(/\.[^/.]+$/, '.jpg') : 'receipt.jpg',
@@ -664,6 +639,11 @@ export default function CoachingClient({ pricing, pricingPreview }: {
         console.error('Booking save failed:', res.status, result)
         if (result.error === 'price_changed' && typeof result.amount === 'number') {
           showToast(trans.errPriceChanged(fmt(result.amount)))
+        } else if (result.error === 'slot_taken') {
+          showToast(trans.errSlotTaken)
+          setSlotStart('')
+          setSlotsReload(n => n + 1)
+          setCurrentStep(2)
         } else if (result.error === 'not_eligible') {
           showToast(trans.errNotEligible)
         } else {
@@ -674,9 +654,9 @@ export default function CoachingClient({ pricing, pricingPreview }: {
 
       // Only now show success and reset
       setSubmitted(true)
-      setDaysError(false)
-      setSelectedService(''); setVideoLink(''); setWcaEvent(''); setSelectedDays([])
-      setPreferredTime(''); setSecondaryTime(''); setGoal('')
+      setSlotError(false)
+      setSelectedService(''); setVideoLink(''); setWcaEvent(''); setSlotStart('')
+      setSlotsReload(n => n + 1); setGoal('')
       setPaymentConfirmed(false); setReceiptFile(null); setCachedReceipt('')
       setCurrentStep(1)
       bookSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -1097,10 +1077,10 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               e.preventDefault()
               if (currentStep === 1) { goToStep(2); return }
               if (currentStep === 2) {
-                if (selectedDays.length === 0) {
-                  setDaysError(true)
-                  showToast(trans.errPickDay)
-                  document.getElementById('days-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                if (!slotStart) {
+                  setSlotError(true)
+                  showToast(trans.errPickSlot)
+                  document.getElementById('slot-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                   return
                 }
                 goToStep(3)
@@ -1122,8 +1102,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     value={selectedService}
                     onChange={e => {
                       setSelectedService(e.target.value)
-                      setVideoLink(''); setWcaEvent(''); setSelectedDays([])
-                      setPreferredTime(''); setSecondaryTime(''); setGoal('')
+                      setVideoLink(''); setWcaEvent(''); setSlotStart(''); setGoal('')
                       setPaymentConfirmed(false)
                     }}
                     className={inputCls}
@@ -1178,72 +1157,20 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     </select>
                   </div>
 
-                  <div id="days-group">
-                    <label className="block mb-3 text-neutral-600 dark:text-neutral-400">
-                      {lang === 'th' ? '📅 วันที่สะดวก (กรุณาเลือกอย่างน้อย 1 วัน)' : '📅 Available Day (select all that applies)'}
-                    </label>
-                    <div className={`flex flex-wrap gap-3 rounded-2xl ${daysError ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
-                      {DAYS.map(day => (
-                        <label key={day.value} className="cursor-pointer">
-                          <input
-                            type="checkbox"
-                            value={day.value}
-                            checked={selectedDays.includes(day.value)}
-                            onChange={e => {
-                              setDaysError(false)
-                              setSelectedDays(prev =>
-                                e.target.checked ? [...prev, day.value] : prev.filter(d => d !== day.value)
-                              )
-                            }}
-                            className="hidden peer"
-                          />
-                          <span className="px-5 py-3 rounded-full bg-neutral-200 text-neutral-700 peer-checked:bg-indigo-600 peer-checked:text-white dark:bg-neutral-800 dark:text-neutral-200 dark:peer-checked:bg-indigo-600 dark:peer-checked:text-white text-sm select-none inline-block transition-colors">
-                            {lang === 'th' ? day.th : day.en}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                    {daysError && (
-                      <p className="mt-3 text-sm text-red-500 dark:text-red-400">{trans.errPickDay}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-6">
-                    <div>
-                      <label className="block mb-2 text-neutral-600 dark:text-neutral-400">
-                        {lang === 'th' ? '⏰ เวลาที่สะดวกที่สุด' : '⏰ Most Preferred Starting Time'}
-                      </label>
-                      <select
-                        required value={preferredTime}
-                        onChange={e => {
-                          const val = e.target.value
-                          if (val && val === secondaryTime) { showToast(trans.errSameTime); return }
-                          setPreferredTime(val)
-                        }}
-                        className={inputCls}
-                      >
-                        <option value="">{lang === 'th' ? 'เลือกเวลา' : 'Select time'}</option>
-                        {timeOptions.map(t => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block mb-2 text-neutral-600 dark:text-neutral-400">
-                        {lang === 'th' ? '🕰️ เวลาสำรองที่สะดวก' : '🕰️ Secondary Preferred Starting Time'}
-                      </label>
-                      <select
-                        required value={secondaryTime}
-                        onChange={e => {
-                          const val = e.target.value
-                          if (val && val === preferredTime) { showToast(trans.errSameTime); return }
-                          setSecondaryTime(val)
-                        }}
-                        className={inputCls}
-                      >
-                        <option value="">{lang === 'th' ? 'เลือกเวลา' : 'Select time'}</option>
-                        {timeOptions.map(t => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </div>
-                  </div>
+                  {selectedCode && (
+                    <SlotPicker
+                      service={selectedCode}
+                      pricingPreview={pricingPreview}
+                      lang={lang === 'th' ? 'th' : 'en'}
+                      value={slotStart}
+                      onChange={(slot, minutes) => { setSlotStart(slot); setSlotMinutes(minutes); setSlotError(false) }}
+                      reloadKey={slotsReload}
+                      invalid={slotError}
+                    />
+                  )}
+                  {slotError && (
+                    <p className="text-sm text-red-500 dark:text-red-400">{trans.errPickSlot}</p>
+                  )}
 
                   <div className="flex gap-4">
                     <button type="button" onClick={() => setCurrentStep(1)} className="w-1/3 bg-neutral-200 hover:bg-neutral-300 text-neutral-900 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-white font-bold py-4 rounded-xl transition">{trans.btnBack}</button>
@@ -1259,6 +1186,19 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     <input type="text" required placeholder={trans.formName} value={name} onChange={e => setName(e.target.value)} className={inputCls} />
                     <input type="email" required placeholder={trans.formEmail} value={email} onChange={e => setEmail(e.target.value)} className={inputCls} />
                   </div>
+
+                  {!isCritique && slotStart && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-600/5 px-4 py-3">
+                      <p className="text-sm text-neutral-800 dark:text-neutral-200">
+                        <span aria-hidden="true">🗓️ </span>
+                        <span className="text-neutral-500">{trans.slotChosen}: </span>
+                        <span className="font-bold">{fmtSlotRange(slotStart, slotMinutes, lang === 'th' ? 'th' : 'en')}</span>
+                      </p>
+                      <button type="button" onClick={() => setCurrentStep(2)} className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        {lang === 'th' ? 'เปลี่ยน' : 'Change'}
+                      </button>
+                    </div>
+                  )}
 
                   {!isCritique && (
                     <div>
@@ -1295,10 +1235,13 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     <div>
                       <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-2">{trans.receiptLabel}</label>
                       <input
-                        type="file" accept="image/*" required
+                        type="file" accept="image/*" required={!cachedReceipt}
                         onChange={handleReceiptChange}
                         className="w-full bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 p-3 rounded-xl file:bg-indigo-600 file:border-0 file:rounded-full file:text-white file:px-4 text-neutral-900 dark:text-white"
                       />
+                      {cachedReceipt && receiptFile && (
+                        <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">✓ {trans.receiptAttached} {receiptFile.name}</p>
+                      )}
                     </div>
 
                     <div className="flex items-start gap-3 p-4 bg-indigo-600/5 border border-indigo-500/20 rounded-xl">

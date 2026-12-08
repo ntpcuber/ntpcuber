@@ -1,0 +1,35 @@
+// lib/coaching/availability.ts
+// When live sessions can be booked. Edit this file to change your hours or
+// add days off, then deploy. (A later phase moves this into the admin page.)
+import type { SlotRules } from './slots'
+import type { ServiceCode } from './pricing'
+
+export const COACHING_RULES: SlotRules = {
+  // Bangkok time. A session must fit completely inside a window.
+  weekly: [
+    { weekday: 1, start: '19:00', end: '23:00' },   // Monday
+    { weekday: 5, start: '19:00', end: '23:00' },   // Friday
+    { weekday: 6, start: '14:00', end: '23:00' },   // Saturday
+    { weekday: 0, start: '14:00', end: '23:00' },   // Sunday
+  ],
+
+  // Days off, exams, competitions. Students can't book anything that overlaps.
+  // Example: { start: '2026-12-31T00:00:00+07:00', end: '2027-01-02T00:00:00+07:00' },
+  timeOff: [],
+
+  stepMin: 30,       // offer a start time every 30 minutes
+  bufferMin: 15,     // keep 15 minutes free before and after each session
+  leadHours: 24,     // book at least 24 hours ahead
+  horizonDays: 21,   // up to 3 weeks ahead
+}
+
+/** Length of a live session in minutes; null for critiques (no calendar slot). */
+export function sessionMinutes(code: ServiceCode): number | null {
+  switch (code) {
+    case 'live_30': return 30
+    case 'live_60':
+    case 'live_60_return':
+    case 'pack_4': return 60
+    default: return null
+  }
+}

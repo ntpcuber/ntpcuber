@@ -301,6 +301,16 @@ export default function DashboardPage() {
                           </span>
                         </div>
                       )}
+                      {status === 'pending' && b.session_at && isLiveService(b.service) && (
+                        <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                          <span aria-hidden="true">🗓️ </span>
+                          {lang === 'th' ? 'เวลาที่จอง: ' : 'Requested time: '}
+                          {fmtSessionTime(b.session_at, lang)}
+                          <span className="font-normal text-neutral-500">
+                            {lang === 'th' ? ' (เวลาไทย) · รอยืนยันการชำระเงิน' : ' (Bangkok time) · waiting for payment check'}
+                          </span>
+                        </p>
+                      )}
                       {showSession && (b.session_at || b.meet_link ? (
                         <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                           {b.session_at && (
