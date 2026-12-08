@@ -7,17 +7,22 @@ import { getUser, supabase } from '@/lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import { useLang } from '@/context/LanguageContext'
 import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
+import {
+  ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
+} from '@/lib/coaching/status'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
   id: string; service: string; status: string; booked_at: string
   wca_event?: string; available_days?: string[]; preferred_time?: string; amount_thb?: number
   video_link?: string; goal?: string
+  meet_link?: string | null; session_at?: string | null; sessions_used?: number
 }
 
 const statusStyles: Record<string, { dot: string; badge: string; label: string }> = {
   pending:   { dot: 'bg-amber-400',  badge: 'bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-500/30',    label: 'Pending'   },
   confirmed: { dot: 'bg-blue-400',   badge: 'bg-blue-400/10  text-blue-700 dark:text-blue-300 border-blue-500/30',     label: 'Confirmed' },
+  ongoing:   { dot: 'bg-violet-400', badge: 'bg-violet-400/10 text-violet-700 dark:text-violet-300 border-violet-500/30', label: 'Ongoing'   },
   completed: { dot: 'bg-green-400',  badge: 'bg-green-400/10 text-green-700 dark:text-green-300 border-green-500/30',    label: 'Completed' },
   cancelled: { dot: 'bg-neutral-500',badge: 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border-neutral-300 dark:border-neutral-700', label: 'Cancelled' },
 }
@@ -252,9 +257,15 @@ export default function DashboardPage() {
                 const s = statusStyles[b.status] || statusStyles.pending
                 const date = new Date(b.booked_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
                 // Promo bookings that are still open show their use-by date
-                const useBy = b.status === 'pending' || b.status === 'confirmed'
+                const status = isBookingStatus(b.status) ? b.status : null
+                const useBy = status && OPEN_STATUSES.includes(status)
                   ? promoUseBy(b.service, b.amount_thb, b.booked_at)
                   : null
+                // Live sessions that are scheduled or underway show the Meet link and time
+                const showSession = !!status && ACTIVE_STATUSES.includes(status) && isLiveService(b.service)
+                const total = sessionsTotal(b.service)
+                const used = Math.min(b.sessions_used ?? 0, total)
+                const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -280,6 +291,38 @@ export default function DashboardPage() {
                                 : `Promo price · use by ${fmtDate(useBy, 'en')}`)}
                         </p>
                       )}
+                      {showProgress && (
+                        <div className="mt-2 flex items-center gap-2.5">
+                          <div className="h-1.5 w-28 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden" aria-hidden="true">
+                            <div className="h-full rounded-full bg-violet-500" style={{ width: `${(used / total) * 100}%` }} />
+                          </div>
+                          <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
+                            {lang === 'th' ? `เรียนแล้ว ${used} จาก ${total} ครั้ง` : `${used} of ${total} sessions done`}
+                          </span>
+                        </div>
+                      )}
+                      {showSession && (b.session_at || b.meet_link ? (
+                        <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                          {b.session_at && (
+                            <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                              <span aria-hidden="true">🗓️ </span>
+                              {lang === 'th' ? 'คลาสถัดไป: ' : 'Next session: '}
+                              {fmtSessionTime(b.session_at, lang)}
+                              <span className="font-normal text-neutral-500">{lang === 'th' ? ' (เวลาไทย)' : ' (Bangkok time)'}</span>
+                            </p>
+                          )}
+                          {b.meet_link && (
+                            <a href={b.meet_link} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-1.5 self-start bg-indigo-600 hover:bg-indigo-500 transition px-4 py-2 rounded-xl font-bold text-xs text-white">
+                              {lang === 'th' ? 'เข้าห้อง Google Meet ↗' : 'Join Google Meet ↗'}
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-neutral-500">
+                          {lang === 'th' ? 'ลิงก์เข้าคลาสจะแสดงที่นี่เมื่อนัดเวลาแล้ว' : 'Your session link will appear here once it’s scheduled.'}
+                        </p>
+                      ))}
                     </div>
                     {b.video_link && (
                       <a href={b.video_link} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 transition">Video ↗</a>

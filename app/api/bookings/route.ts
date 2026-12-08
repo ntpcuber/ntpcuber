@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient, jsonError, readJsonObject } from '@/lib/server/adminAuth'
 import { resolvePricingDate } from '@/lib/server/pricingDate'
+import { PAID_STATUSES } from '@/lib/coaching/status'
 import {
   SERVICE_NAME_EN, acceptedAmounts, isCritique, isServiceCode, priceAt,
 } from '@/lib/coaching/pricing'
@@ -26,13 +27,13 @@ function optStr(v: unknown, max: number): string | null | undefined {
   return str(v, max) ?? undefined   // undefined = present but invalid
 }
 
-/** A returning client has a confirmed or completed 1-hour booking (English or Thai name). */
+/** A returning client has a confirmed, ongoing or completed 1-hour booking (English or Thai name). */
 async function isReturningClient(admin: ReturnType<typeof getAdminClient>, userId: string) {
   const { data, error } = await admin
     .from('coaching_bookings')
     .select('id')
     .eq('user_id', userId)
-    .in('status', ['confirmed', 'completed'])
+    .in('status', [...PAID_STATUSES])
     .or('service.ilike.%1 Hour%,service.ilike.%1 ชั่วโมง%')
     .limit(1)
   return !error && (data?.length ?? 0) > 0
