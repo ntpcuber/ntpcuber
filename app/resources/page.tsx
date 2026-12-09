@@ -24,9 +24,9 @@ const content = {
 }
 
 const sets2x2 = [
-  { slug: 'cll', label: 'CLL', desc: 'Last layer algorithm with solved first layer.', img: '/image/face-cll.png' },
-  { slug: 'eg1', label: 'EG-1', desc: 'Last layer algorithm with adjacently swapped solved face.', img: '/image/face-eg1.png' },
-  { slug: 'eg2', label: 'EG-2/Anti-CLL', desc: 'Last layer algorithm with diagonally swapped solved face.', img: '/image/face-eg2.png' },
+  { slug: 'cll', label: 'CLL', desc: 'Last layer algorithms with a solved first layer.', img: '/image/face-cll.png' },
+  { slug: 'eg1', label: 'EG-1', desc: 'Last layer algorithms with an adjacently swapped solved face.', img: '/image/face-eg1.png' },
+  { slug: 'eg2', label: 'EG-2/Anti-CLL', desc: 'Last layer algorithms with a diagonally swapped solved face.', img: '/image/face-eg2.png' },
 ]
 
 const sets3x3 = [
