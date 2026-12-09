@@ -64,3 +64,13 @@ lib/
 4. Deploy — zero config needed
 
 > **Note on fonts:** `next/font/google` is used in production (Vercel auto-downloads fonts at build time). The current layout uses a `<link>` tag fallback for local development compatibility.
+
+## Onsite coaching settings
+Set these in Vercel → Settings → Environment Variables (mark them Sensitive), then redeploy. They are server-only and never sent to the browser; keep the real values out of this public repository.
+
+| Variable | What it is |
+|---|---|
+| `ONSITE_TRAVEL_TIERS` | Travel fee by straight-line distance, as `maxKm:fee` pairs separated by commas (e.g. `3:40,8:100`). Further than the last tier → "message us". Not set → the Onsite tab is hidden. |
+| `ONSITE_BASE_LAT` / `ONSITE_BASE_LNG` | The coach's base location (from Google Maps). Not set → a testing placeholder (Victory Monument). |
+
+The database columns come from `supabase/migrations/20261209000000_onsite_coaching.sql`.
