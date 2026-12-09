@@ -8,7 +8,7 @@ import type { User } from '@supabase/supabase-js'
 import { useLang } from '@/context/LanguageContext'
 import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 import {
-  ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
+  ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, isOnsiteService, mapsLink, sessionsTotal,
 } from '@/lib/coaching/status'
 
 interface Purchase { course_slug: string; purchased_at: string }
@@ -17,6 +17,8 @@ interface Booking {
   wca_event?: string; available_days?: string[]; preferred_time?: string; amount_thb?: number
   video_link?: string; goal?: string
   meet_link?: string | null; session_at?: string | null; sessions_used?: number
+  duration_hours?: number | null; location_type?: string | null; place_name?: string | null
+  location_address?: string | null; location_lat?: number | null; location_lng?: number | null
 }
 
 const statusStyles: Record<string, { dot: string; badge: string; label: string }> = {
@@ -266,6 +268,7 @@ export default function DashboardPage() {
                 const total = sessionsTotal(b.service)
                 const used = Math.min(b.sessions_used ?? 0, total)
                 const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
+                const onsite = isOnsiteService(b.service)
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -279,6 +282,18 @@ export default function DashboardPage() {
                       </div>
                       <p className="text-xs text-neutral-500">{date}</p>
                       {b.amount_thb && <p className="text-xs text-neutral-500 mt-1">💳 ฿{b.amount_thb}</p>}
+                      {onsite && (
+                        <p className="text-xs text-neutral-500 mt-1 break-words">
+                          <span aria-hidden="true">📍 </span>
+                          {b.duration_hours ? (lang === 'th' ? `${b.duration_hours} ชม. · ` : `${b.duration_hours} hr · `) : ''}
+                          {b.location_type === 'public' && b.place_name ? b.place_name : (b.location_address ?? '')}
+                          {b.location_lat != null && b.location_lng != null && (
+                            <> · <a href={mapsLink(b.location_lat, b.location_lng)} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                              {lang === 'th' ? 'แผนที่ ↗' : 'Map ↗'}
+                            </a></>
+                          )}
+                        </p>
+                      )}
                       {useBy && (
                         <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
                           <span aria-hidden="true">📅</span>
@@ -320,7 +335,9 @@ export default function DashboardPage() {
                         </div>
                       ) : (
                         <p className="mt-2 text-xs text-neutral-500">
-                          {lang === 'th' ? 'ลิงก์เข้าคลาสจะแสดงที่นี่เมื่อนัดเวลาแล้ว' : 'Your session link will appear here once it’s scheduled.'}
+                          {onsite
+                            ? (lang === 'th' ? 'วันและเวลาเรียนจะแสดงที่นี่เมื่อนัดแล้ว' : 'Your session time will appear here once it’s scheduled.')
+                            : (lang === 'th' ? 'ลิงก์เข้าคลาสจะแสดงที่นี่เมื่อนัดเวลาแล้ว' : 'Your session link will appear here once it’s scheduled.')}
                         </p>
                       ))}
                     </div>

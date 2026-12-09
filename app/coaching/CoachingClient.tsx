@@ -9,7 +9,8 @@ import TestimonialsStack from '@/components/TestimonialsStack'
 import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
-import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
+import { formatBaht, isCritique as isCritiqueCode, isOnsite as isOnsiteCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
+import OnsiteLocation, { EMPTY_ONSITE, onsiteReady, type OnsiteState } from './OnsiteLocation'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -25,7 +26,9 @@ const TABS = [
   { id: 'critique', label: 'tabCritique' },
   { id: 'live',     label: 'tabLive' },
   { id: 'pack',     label: 'tabPack' },
+  { id: 'onsite',   label: 'tabOnsite' },
 ] as const
+type TabId = typeof TABS[number]['id']
 
 const cnt = {
   en: {
@@ -51,7 +54,7 @@ const cnt = {
 // Prices are NOT here: they come from the server (lib/coaching/pricing.ts).
 interface Service {
   code: ServiceCode
-  group: 'critique' | 'live' | 'pack'   // which tab the card belongs to
+  group: TabId                          // which tab the card belongs to
   popular?: boolean                     // shows the "Most Popular" badge
   publishesVideo?: boolean              // critique video is posted publicly on YouTube
   name: string
@@ -78,13 +81,15 @@ const translations: Record<string, {
   promoUseByPack: (date: string) => string; promoUseBySingle: (date: string) => string; promoCardUseBy: (date: string) => string
   previewNote: (d: string) => string
   errPriceChanged: Fmt; errNotEligible: string
-  tabCritique: string; tabLive: string; tabPack: string
+  errOutOfRange: string; errOnsiteUnavailable: string; errPickLocation: string
+  tabCritique: string; tabLive: string; tabPack: string; tabOnsite: string
+  perHour: string; onsiteTravelNote: string; onsiteCancel: string; onsiteBadge: string
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
   errSave: string; errFileTooLarge: string; errPickDay: string; errSameTime: string
   stepService: string; stepDetails: string; stepPayment: string; btnBack: string; btnNext: string
   howTitle: string; howSteps: { title: string; desc: string }[]
-  faqTitle: string; faqItems: { q: string; a: string; packExpiry?: boolean }[]; faqMore: string; faqMoreLink: string
+  faqTitle: string; faqItems: { q: string; a: string; packExpiry?: boolean; onsiteOnly?: boolean }[]; faqMore: string; faqMoreLink: string
   youtubeNote: string
 }> = {
   en: {
@@ -130,7 +135,14 @@ const translations: Record<string, {
     returnTeaser: 'Return Client Rate — Unlocked',
     returnTeaserSub: 'Available after completing a 1-hr session.',
     returnSignIn: 'Sign in to check eligibility',
-    tabCritique: 'Critique', tabLive: 'Live Sessions', tabPack: 'Mastery Pack',
+    errOutOfRange: "This location is outside our onsite area. Please message us on Facebook.",
+    errOnsiteUnavailable: "Onsite booking isn't available right now. Please message us on Facebook.",
+    errPickLocation: 'Please choose the session length and location, and wait for your price.',
+    tabCritique: 'Critique', tabLive: 'Live Sessions', tabPack: 'Mastery Pack', tabOnsite: 'Onsite',
+    perHour: '/ hr',
+    onsiteTravelNote: '+ travel fee. Your final price shows after you enter the location.',
+    onsiteCancel: 'Late cancellation (less than 24 hours before the session): only the session fee is refunded. The travel fee is not refunded.',
+    onsiteBadge: 'Online & Onsite Sessions Available',
     sampleTitle: 'See what you get',
     sampleDesc: 'A real **video critique** delivered to a past client. Every critique follows this same format, tailored to your own solves.',
     sampleBullets: [
@@ -164,6 +176,7 @@ const translations: Record<string, {
       { q: 'Can I reschedule?', a: 'Yes. Please ask to reschedule at least 24 hours before your session. If something comes up on either side, we can move it to another time.' },
       { q: 'How long does a critique take?', a: 'A written critique is delivered within 5 days, and a video critique in about 7 days. Both are sent back by email.' },
       { q: 'Does the Mastery Pack expire?', a: "No. The pack is built around a 4-week plan, but there's no deadline. If something comes up on either side, we can reschedule.", packExpiry: true },
+      { q: 'How do onsite sessions work?', a: "We come to you: your home or condo, or a public place such as a mall or café. For a public place, tell us the mall or building it's in. The price is per hour plus a travel fee for your area, and you see the final price after entering the location. If you cancel less than 24 hours before, only the session fee is refunded, not the travel fee.", onsiteOnly: true },
       { q: 'Who are the sessions for?', a: 'Anyone who wants to improve their cubing and get advice that helps boost their progress. Sessions are usually in Thai, and we can coach in English too.' },
     ],
     faqMore: 'Still have a question?',
@@ -222,6 +235,15 @@ const translations: Record<string, {
         ],
       },
       {
+        code: 'onsite', group: 'onsite',
+        name: 'Onsite 1-on-1 Session',
+        desc: [
+          'In-person coaching at your place or a public place',
+          'Hands-on fixes to grip, turning and ergonomics',
+          '1, 1.5 or 2 hours',
+        ],
+      },
+      {
         code: 'pack_4', group: 'pack',
         name: 'Mastery Pack Live 1-on-1 (4 Sessions)',
         desc: [
@@ -275,7 +297,14 @@ const translations: Record<string, {
     returnTeaser: 'ราคาพิเศษสำหรับลูกค้าเก่า',
     returnTeaserSub: 'ใช้ได้หลังจากเรียนคลาส 1 ชั่วโมงครบแล้ว',
     returnSignIn: 'เข้าสู่ระบบเพื่อตรวจสอบสิทธิ์',
-    tabCritique: 'วิเคราะห์การแก้', tabLive: 'สอนสด', tabPack: 'แพ็กเกจเชี่ยวชาญ',
+    errOutOfRange: 'สถานที่นี้อยู่นอกพื้นที่ให้บริการสอนนอกสถานที่ กรุณาทักมาทางเพจ Facebook',
+    errOnsiteUnavailable: 'ขณะนี้ยังจองคลาสนอกสถานที่ไม่ได้ กรุณาทักมาทางเพจ Facebook',
+    errPickLocation: 'กรุณาเลือกระยะเวลาและสถานที่เรียน แล้วรอให้ระบบแสดงราคา',
+    tabCritique: 'วิเคราะห์การแก้', tabLive: 'สอนสด', tabPack: 'แพ็กเกจเชี่ยวชาญ', tabOnsite: 'นอกสถานที่',
+    perHour: '/ ชม.',
+    onsiteTravelNote: '+ ค่าเดินทาง ราคาสุทธิจะแสดงหลังจากระบุสถานที่เรียน',
+    onsiteCancel: 'ยกเลิกน้อยกว่า 24 ชั่วโมงก่อนเวลาเรียน: คืนเงินเฉพาะค่าเรียน ไม่คืนค่าเดินทาง',
+    onsiteBadge: 'เปิดสอนทั้งออนไลน์และนอกสถานที่',
     sampleTitle: 'ตัวอย่างสิ่งที่คุณจะได้รับ',
     sampleDesc: '**วิดีโอวิเคราะห์**จริงที่ส่งให้ผู้เรียนท่านหนึ่ง ทุกงานจะอยู่ในรูปแบบเดียวกันนี้ และปรับตามการแก้ของคุณเอง',
     sampleBullets: [
@@ -309,6 +338,7 @@ const translations: Record<string, {
       { q: 'เลื่อนเวลาเรียนได้ไหม?', a: 'ได้ครับ กรุณาแจ้งขอเลื่อนล่วงหน้าอย่างน้อย 24 ชั่วโมงก่อนเวลาเรียน และหากมีเหตุจำเป็นไม่ว่าฝ่ายใด เราสามารถนัดเวลาใหม่ได้' },
       { q: 'วิเคราะห์การแก้ใช้เวลานานแค่ไหน?', a: 'แบบเขียนใช้เวลาไม่เกิน 5 วัน แบบวิดีโอประมาณ 7 วัน ส่งกลับทางอีเมลทั้งสองแบบ' },
       { q: 'แพ็กเกจเชี่ยวชาญมีวันหมดอายุไหม?', a: 'ไม่มีครับ แพ็กเกจออกแบบเป็นแผน 4 สัปดาห์ แต่ไม่มีกำหนดหมดอายุ หากมีเหตุจำเป็นไม่ว่าฝ่ายใด สามารถเลื่อนนัดได้', packExpiry: true },
+      { q: 'คลาสนอกสถานที่เป็นอย่างไร?', a: 'โค้ชเดินทางไปสอนถึงที่ ทั้งบ้าน คอนโด หรือสถานที่สาธารณะ เช่น ห้างหรือคาเฟ่ หากเป็นสถานที่สาธารณะ กรุณาระบุชื่อห้างหรืออาคาร ราคาคิดเป็นรายชั่วโมงบวกค่าเดินทางตามพื้นที่ และจะแสดงราคาสุทธิหลังระบุสถานที่ หากยกเลิกน้อยกว่า 24 ชั่วโมงก่อนเวลาเรียน จะคืนเงินเฉพาะค่าเรียน ไม่คืนค่าเดินทาง', onsiteOnly: true },
       { q: 'เหมาะกับใคร?', a: 'เหมาะกับทุกคนที่อยากพัฒนาการแก้รูบิกและต้องการคำแนะนำที่ช่วยให้ก้าวหน้าเร็วขึ้น โดยปกติสอนเป็นภาษาไทย และเราสามารถสอนเป็นภาษาอังกฤษได้เช่นกัน' },
     ],
     faqMore: 'ยังมีคำถามอีกไหม?',
@@ -364,6 +394,15 @@ const translations: Record<string, {
           'ฝึกการมองล่วงหน้าตามระดับความเหมาะสม',
           'เจาะลึกประสิทธิภาพและความคล่องตัวการหมุน',
           'ราคาพิเศษสำหรับลูกค้าที่เคยเรียนมาแล้ว',
+        ],
+      },
+      {
+        code: 'onsite', group: 'onsite',
+        name: 'สอนตัวต่อตัวนอกสถานที่',
+        desc: [
+          'โค้ชไปสอนถึงที่พักของคุณ หรือสถานที่สาธารณะ',
+          'ปรับท่าจับ การหมุน และความคล่องตัวแบบตัวต่อตัว',
+          'เลือกได้ 1, 1.5 หรือ 2 ชั่วโมง',
         ],
       },
       {
@@ -491,9 +530,10 @@ function ProgressBar({ mode, currentStep, labels: l }: ProgressBarProps) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-export default function CoachingClient({ pricing, pricingPreview }: {
+export default function CoachingClient({ pricing, pricingPreview, onsiteAvailable }: {
   pricing: PricingSnapshot
   pricingPreview: string | null   // set only on preview/local builds via ?pricingDate=
+  onsiteAvailable: boolean        // travel tiers are configured on the server
 }) {
   const { lang } = useLang()
   const trans = translations[lang]
@@ -527,9 +567,10 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [cachedReceipt, setCachedReceipt] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [onsite, setOnsite] = useState<OnsiteState>(EMPTY_ONSITE)
 
   // UI state
-  const [activeTab, setActiveTab] = useState<'critique' | 'live' | 'pack'>('critique')
+  const [activeTab, setActiveTab] = useState<TabId>('critique')
   const [submitted, setSubmitted] = useState(false)
   const [daysError, setDaysError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'error' | 'success' } | null>(null)
@@ -547,9 +588,13 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   // selectedService holds a ServiceCode ('' = none), so switching language keeps the choice.
   const selectedCode = selectedService ? (selectedService as ServiceCode) : null
   const isCritique = selectedCode ? isCritiqueCode(selectedCode) : false
+  const isOnsite = selectedCode ? isOnsiteCode(selectedCode) : false
   const publishesVideo = trans.services.find(s => s.code === selectedService)?.publishesVideo === true
   const progressMode: ProgressMode = !selectedService ? 1 : isCritique ? 2 : 3
-  const selectedAmount = selectedCode ? prices[selectedCode] : null
+  // Onsite: the total the server quoted for the chosen place and length.
+  const selectedAmount = !selectedCode ? null
+    : isOnsite ? (onsite.quote.status === 'ok' ? onsite.quote.total : null)
+    : prices[selectedCode]
   const qrSrc = selectedAmount ? `https://promptpay.io/0868545948/${selectedAmount}.png` : '/image/qr_payment.jpeg'
 
   // Time options
@@ -563,8 +608,9 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const returnEligible = isLoggedIn && hasPreviousSession && returnRateAvailable
   // Services visible in the booking dropdown
   const visibleServices = trans.services.filter(
-    s => s.code !== 'live_60_return' || returnEligible
+    s => (s.code !== 'live_60_return' || returnEligible) && (s.code !== 'onsite' || onsiteAvailable)
   )
+  const tabs = TABS.filter(tab => tab.id !== 'onsite' || onsiteAvailable)
   // Cards shown in the pricing grid for the active tab
   const cardServices = trans.services.filter(
     s => s.code !== 'live_60_return' && s.group === activeTab
@@ -629,6 +675,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
     const MAX_SIZE = 2 * 1024 * 1024
     if (receiptFile && receiptFile.size > MAX_SIZE) { showToast(trans.errFileTooLarge); return }
     if (!isCritique && selectedDays.length === 0)   { showToast(trans.errPickDay); return }
+    if (isOnsite && !onsiteReady(onsite))            { showToast(trans.errPickLocation); return }
     if (!selectedCode || selectedAmount === null) return
 
     setSubmitting(true)
@@ -654,6 +701,15 @@ export default function CoachingClient({ pricing, pricingPreview }: {
           preferredTime:  isCritique ? undefined : preferredTime,
           secondaryTime:  isCritique ? undefined : secondaryTime,
           goal:           isCritique ? undefined : goal,
+          ...(isOnsite && onsite.place ? {
+            durationHours:   onsite.hours,
+            locationType:    onsite.locationType,
+            placeName:       onsite.locationType === 'public' ? onsite.placeName.trim() : undefined,
+            locationAddress: onsite.place.label,
+            locationLat:     onsite.place.lat,
+            locationLng:     onsite.place.lng,
+            locationNotes:   onsite.notes.trim() || undefined,
+          } : {}),
           receiptData:    cachedReceipt,
           receiptName:    receiptFile ? receiptFile.name.replace(/\.[^/.]+$/, '.jpg') : 'receipt.jpg',
         }),
@@ -664,6 +720,10 @@ export default function CoachingClient({ pricing, pricingPreview }: {
         console.error('Booking save failed:', res.status, result)
         if (result.error === 'price_changed' && typeof result.amount === 'number') {
           showToast(trans.errPriceChanged(fmt(result.amount)))
+        } else if (result.error === 'out_of_range') {
+          showToast(trans.errOutOfRange)
+        } else if (result.error === 'onsite_unavailable') {
+          showToast(trans.errOnsiteUnavailable)
         } else if (result.error === 'not_eligible') {
           showToast(trans.errNotEligible)
         } else {
@@ -676,7 +736,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
       setSubmitted(true)
       setDaysError(false)
       setSelectedService(''); setVideoLink(''); setWcaEvent(''); setSelectedDays([])
-      setPreferredTime(''); setSecondaryTime(''); setGoal('')
+      setPreferredTime(''); setSecondaryTime(''); setGoal(''); setOnsite(EMPTY_ONSITE)
       setPaymentConfirmed(false); setReceiptFile(null); setCachedReceipt('')
       setCurrentStep(1)
       bookSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -771,7 +831,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               </div>
               <div className="mt-12 p-6 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl inline-block">
                 <p className="text-indigo-700 dark:text-indigo-400 font-bold">
-                  {lang === 'th' ? 'เปิดสอนแบบคลาสออนไลน์' : 'Online Sessions Available'}
+                  {onsiteAvailable ? trans.onsiteBadge : lang === 'th' ? 'เปิดสอนแบบคลาสออนไลน์' : 'Online Sessions Available'}
                 </p>
               </div>
             </div>
@@ -878,7 +938,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
           {/* Tabs */}
           <div className="flex justify-center mb-14">
             <div role="tablist" className="inline-flex p-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 max-w-full overflow-x-auto">
-              {TABS.map(tab => (
+              {tabs.map(tab => (
                 <button
                   key={tab.id}
                   role="tab"
@@ -977,7 +1037,11 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                       )}
                       <div className={`text-3xl font-bold ${isPromo ? 'text-amber-600 dark:text-amber-300' : 'text-indigo-600 dark:text-indigo-400'}`}>
                         {fmt(price)}
+                        {s.code === 'onsite' && <span className="text-base font-semibold text-neutral-500"> {trans.perHour}</span>}
                       </div>
+                      {s.code === 'onsite' && (
+                        <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">{trans.onsiteTravelNote}</div>
+                      )}
                       {isMastery && packSaving > 0 && (
                         <div className="text-sm text-green-600 dark:text-green-400 font-semibold mt-1">
                           {trans.packSaving(fmt(packSaving))}{' '}
@@ -1097,6 +1161,10 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               e.preventDefault()
               if (currentStep === 1) { goToStep(2); return }
               if (currentStep === 2) {
+                if (isOnsite && !onsiteReady(onsite)) {
+                  showToast(trans.errPickLocation)
+                  return
+                }
                 if (selectedDays.length === 0) {
                   setDaysError(true)
                   showToast(trans.errPickDay)
@@ -1123,7 +1191,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     onChange={e => {
                       setSelectedService(e.target.value)
                       setVideoLink(''); setWcaEvent(''); setSelectedDays([])
-                      setPreferredTime(''); setSecondaryTime(''); setGoal('')
+                      setPreferredTime(''); setSecondaryTime(''); setGoal(''); setOnsite(EMPTY_ONSITE)
                       setPaymentConfirmed(false)
                     }}
                     className={inputCls}
@@ -1132,7 +1200,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     {/* Only show returning-client option if eligible */}
                     {visibleServices.map(s => (
                       <option key={s.code} value={s.code}>
-                        {s.name} - {fmt(prices[s.code])}{compareAt[s.code] !== undefined ? ` (${trans.promoBadge})` : ''}
+                        {s.name} - {fmt(prices[s.code])}{s.code === 'onsite' ? ` ${trans.perHour}` : ''}{compareAt[s.code] !== undefined ? ` (${trans.promoBadge})` : ''}
                       </option>
                     ))}
                   </select>
@@ -1170,6 +1238,15 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               {/* ── Step 2: Logistics (live sessions only) ── */}
               {currentStep === 2 && (
                 <div className="space-y-6">
+                  {isOnsite && (
+                    <OnsiteLocation
+                      value={onsite}
+                      onChange={setOnsite}
+                      lang={lang === 'th' ? 'th' : 'en'}
+                      pricingDate={pricingPreview}
+                      inputCls={inputCls}
+                    />
+                  )}
                   <div>
                     <label className="block mb-2 text-neutral-600 dark:text-neutral-400">🏆 WCA Event</label>
                     <select required value={wcaEvent} onChange={e => setWcaEvent(e.target.value)} className={inputCls}>
@@ -1247,7 +1324,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
 
                   <div className="flex gap-4">
                     <button type="button" onClick={() => setCurrentStep(1)} className="w-1/3 bg-neutral-200 hover:bg-neutral-300 text-neutral-900 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-white font-bold py-4 rounded-xl transition">{trans.btnBack}</button>
-                    <button type="submit" className="w-2/3 bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700 transition">{trans.btnNext}</button>
+                    <button type="submit" disabled={isOnsite && !onsiteReady(onsite)} className="w-2/3 bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed">{trans.btnNext}</button>
                   </div>
                 </div>
               )}
@@ -1281,6 +1358,13 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                             ? trans.promoUseByPack(dates.useByPack)
                             : trans.promoUseBySingle(dates.useBySingle)}
                         </span>
+                      </p>
+                    )}
+
+                    {isOnsite && (
+                      <p className="flex items-start gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+                        <span aria-hidden="true">ℹ️</span>
+                        <span>{trans.onsiteCancel}</span>
                       </p>
                     )}
 
@@ -1342,7 +1426,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
         <div className="reveal max-w-3xl mx-auto">
           <Disclosure title={trans.faqTitle}>
             <div className="space-y-6">
-              {trans.faqItems.map((item, i) => (
+              {trans.faqItems.filter(item => !item.onsiteOnly || onsiteAvailable).map((item, i) => (
                 <div key={i}>
                   <h3 className="font-bold text-neutral-900 dark:text-white mb-1">{item.q}</h3>
                   <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">

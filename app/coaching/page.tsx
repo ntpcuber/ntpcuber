@@ -2,6 +2,7 @@ import { connection } from 'next/server'
 import CoachingClient from './CoachingClient'
 import { getPricingSnapshot } from '@/lib/coaching/pricing'
 import { resolvePricingDate } from '@/lib/server/pricingDate'
+import { onsiteEnabled } from '@/lib/server/onsite'
 
 // Prices depend on the date (the year-end promo switches on and off by itself),
 // so this page is rendered per request instead of once at build time.
@@ -13,5 +14,5 @@ export default async function CoachingPage({
   await connection()
   const { pricingDate } = await searchParams
   const { now, preview } = resolvePricingDate(pricingDate)
-  return <CoachingClient pricing={getPricingSnapshot(now)} pricingPreview={preview} />
+  return <CoachingClient pricing={getPricingSnapshot(now)} pricingPreview={preview} onsiteAvailable={onsiteEnabled()} />
 }

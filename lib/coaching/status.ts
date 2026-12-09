@@ -30,11 +30,26 @@ export function sessionsTotal(service: string): number {
   return /4 Sessions|4 ครั้ง/i.test(service) ? 4 : 1
 }
 
-/** Live sessions happen on Google Meet; critiques don't. */
+/** Live sessions (online on Google Meet, or onsite); critiques aren't. */
 export function isLiveService(service: string): boolean {
   const code = serviceCodeOf(service)
   if (code) return !isCritique(code)
   return !/critique/i.test(service)
+}
+
+/** Onsite sessions happen in person: no Meet link, but a place. */
+export function isOnsiteService(service: string): boolean {
+  return serviceCodeOf(service) === 'onsite'
+}
+
+/** Live sessions on Google Meet (online only). */
+export function usesMeet(service: string): boolean {
+  return isLiveService(service) && !isOnsiteService(service)
+}
+
+/** Google Maps link for a pinned point. */
+export function mapsLink(lat: number, lng: number): string {
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
 }
 
 /** A Google Meet URL, e.g. https://meet.google.com/abc-defg-hij (matches the DB check). */

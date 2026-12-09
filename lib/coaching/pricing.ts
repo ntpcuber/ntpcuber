@@ -12,6 +12,7 @@ export const SERVICE_CODES = [
   'live_60',
   'live_60_return',
   'pack_4',
+  'onsite',
 ] as const
 
 export type ServiceCode = typeof SERVICE_CODES[number]
@@ -25,6 +26,24 @@ export function isCritique(code: ServiceCode) {
   return code === 'critique_written' || code === 'critique_video'
 }
 
+/** Onsite coaching: the price is per hour, plus a travel fee the server works out. */
+export function isOnsite(code: ServiceCode) {
+  return code === 'onsite'
+}
+
+/** Session lengths (hours) an onsite booking can be. */
+export const ONSITE_HOURS = [1, 1.5, 2] as const
+export type OnsiteHours = typeof ONSITE_HOURS[number]
+
+export function isOnsiteHours(v: unknown): v is OnsiteHours {
+  return typeof v === 'number' && (ONSITE_HOURS as readonly number[]).includes(v)
+}
+
+/** Session part of an onsite price (hourly rate × hours), in whole baht. */
+export function onsiteSessionFee(hourlyRate: number, hours: OnsiteHours) {
+  return Math.round(hourlyRate * hours)
+}
+
 // English name saved in coaching_bookings.service (same in both languages,
 // so admin, the dashboard and the returning-client check stay consistent).
 export const SERVICE_NAME_EN: Record<ServiceCode, string> = {
@@ -34,6 +53,7 @@ export const SERVICE_NAME_EN: Record<ServiceCode, string> = {
   live_60:          'Live 1-on-1 Session (1 Hour)',
   live_60_return:   'Live 1-on-1 Session (1 Hour) — Return Client',
   pack_4:           'Mastery Pack Live 1-on-1 (4 Sessions)',
+  onsite:           'Onsite 1-on-1 Session',
 }
 
 // ─── Price periods ───────────────────────────────────────────────────────────
@@ -55,6 +75,7 @@ const STANDARD: Prices = {
   live_60:          420,
   live_60_return:   390,
   pack_4:           1550,
+  onsite:           650,   // per hour; the travel fee is added by the server
 }
 
 const PERIODS: PricePeriod[] = [
@@ -76,6 +97,7 @@ const PERIODS: PricePeriod[] = [
       live_60:          500,
       live_60_return:   450,
       pack_4:           1800,
+      onsite:           650,
     },
   },
 ]

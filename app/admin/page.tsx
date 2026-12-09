@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, getUser } from '@/lib/supabase'
 import {
-  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fromBangkokInput, isLiveService, sessionsTotal, toBangkokInput,
+  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fromBangkokInput, isLiveService, isOnsiteService, mapsLink, sessionsTotal, toBangkokInput, usesMeet,
 } from '@/lib/coaching/status'
 
 interface Booking {
@@ -13,6 +13,10 @@ interface Booking {
   available_days?: string[]; booked_at: string; amount_thb?: number; status: string
   video_link?: string; preferred_time?: string; secondary_time?: string; goal?: string
   meet_link?: string | null; session_at?: string | null; sessions_used?: number
+  // Onsite only
+  duration_hours?: number | null; location_type?: 'home' | 'public' | null; place_name?: string | null
+  location_address?: string | null; location_notes?: string | null
+  location_lat?: number | null; location_lng?: number | null; travel_fee_thb?: number | null
 }
 type BookingPatch = Partial<Pick<Booking, 'status' | 'meet_link' | 'session_at' | 'sessions_used'>>
 interface Purchase { id: string; user_id: string; course_slug: string; purchased_at: string; amount_thb?: number; email?: string; userName?: string }
@@ -303,6 +307,11 @@ export default function AdminPage() {
                           <td className="px-4 py-3"><p className="font-semibold text-neutral-900 text-[13px] dark:text-white">{b.name}</p><p className="font-mono text-[11px] text-neutral-500 dark:text-[#4a5252]">{b.email}</p></td>
                           <td className="px-4 py-3 text-[13px] text-neutral-800 dark:text-[#d4d8d8]">
                             {b.service}
+                            {isOnsiteService(b.service) && (
+                              <p className="font-mono text-[10px] text-neutral-500 dark:text-[#4a5252] mt-0.5">
+                                {b.duration_hours ? `${b.duration_hours} h · ` : ''}{b.location_type === 'public' ? (b.place_name || 'Public place') : 'Student’s place'}
+                              </p>
+                            )}
                             {(sessionsTotal(b.service) > 1 || b.meet_link) && (
                               <p className="font-mono text-[10px] text-neutral-500 dark:text-[#4a5252] mt-0.5">
                                 {sessionsTotal(b.service) > 1 && `${b.sessions_used ?? 0}/${sessionsTotal(b.service)} sessions`}
@@ -422,6 +431,23 @@ export default function AdminPage() {
               {[['Service', detail.service],['WCA Event', detail.wca_event||'—'],['Days', detail.available_days?.join(', ')||'—'],['Pref. Time', detail.preferred_time||'—'],['Alt. Time', detail.secondary_time||'—'],['Amount', detail.amount_thb ? '฿'+detail.amount_thb : '—'],['Goal', detail.goal||'—'],['Booked', new Date(detail.booked_at).toLocaleString('en-GB')]].map(([k,v]) => (
                 <div key={k} className="min-w-0"><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">{k}</p><p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{v}</p></div>
               ))}
+              {isOnsiteService(detail.service) && ([
+                ['Length', detail.duration_hours ? `${detail.duration_hours} h` : '—'],
+                ['Travel fee', detail.travel_fee_thb != null ? '฿'+detail.travel_fee_thb : '—'],
+                ['Where', detail.location_type === 'public' ? `Public: ${detail.place_name || '—'}` : 'Student’s place'],
+              ] as [string, string][]).map(([k,v]) => (
+                <div key={k} className="min-w-0"><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">{k}</p><p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{v}</p></div>
+              ))}
+              {isOnsiteService(detail.service) && (
+                <div className="col-span-2 sm:col-span-3 min-w-0">
+                  <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">Address</p>
+                  <p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{detail.location_address || '—'}</p>
+                  {detail.location_notes && <p className="text-neutral-500 dark:text-[#4a5252] break-words mt-1">Notes: {detail.location_notes}</p>}
+                  {detail.location_lat != null && detail.location_lng != null && (
+                    <a href={mapsLink(detail.location_lat, detail.location_lng)} target="_blank" rel="noopener noreferrer" className="text-green-600 dark:text-green-400">Open in Google Maps ↗</a>
+                  )}
+                </div>
+              )}
               {detail.video_link && (
                 <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
               )}
@@ -476,7 +502,7 @@ export default function AdminPage() {
     </div>
   )
 }
-// Meet link, session time and the sessions counter, inside the booking detail modal.
+// Meet link (online only), session time and the sessions counter, inside the booking detail modal.
 // Keyed by booking id, so the drafts reset when another booking is opened.
 function SessionEditor({ booking, onSave }: {
   booking: Booking
@@ -490,6 +516,7 @@ function SessionEditor({ booking, onSave }: {
   const total = sessionsTotal(booking.service)
   const used = booking.sessions_used ?? 0
   const live = isLiveService(booking.service)
+  const meet = usesMeet(booking.service)
   const dirty = link.trim() !== (booking.meet_link ?? '') || time !== toBangkokInput(booking.session_at)
 
   async function save() {
@@ -516,11 +543,13 @@ function SessionEditor({ booking, onSave }: {
     <div className="pt-4 mb-5 border-t border-neutral-200 dark:border-[#1a1f1f] space-y-4">
       {live && (
         <>
-          <div>
-            <label className={labelCls} htmlFor="meet-link">Google Meet link</label>
-            <input id="meet-link" type="url" value={link} onChange={e => setLink(e.target.value)}
-              placeholder="https://meet.google.com/abc-defg-hij" className={inputCls} />
-          </div>
+          {meet && (
+            <div>
+              <label className={labelCls} htmlFor="meet-link">Google Meet link</label>
+              <input id="meet-link" type="url" value={link} onChange={e => setLink(e.target.value)}
+                placeholder="https://meet.google.com/abc-defg-hij" className={inputCls} />
+            </div>
+          )}
           <div>
             <label className={labelCls} htmlFor="session-at">Session date &amp; time (Bangkok)</label>
             <input id="session-at" type="datetime-local" value={time} onChange={e => setTime(e.target.value)} className={inputCls} />
