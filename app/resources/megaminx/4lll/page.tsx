@@ -94,7 +94,7 @@ export default function FourLLLPage() {
             <p className="text-neutral-600 dark:text-neutral-400 max-w-2xl text-lg">
               {lang === 'th'
                 ? 'แก้แถวสุดท้ายของรูบิก megaminx 4 ขั้นตอนอย่างมีระบบ'
-                : 'Solving last layer effectively using 4 steps.'}
+                : 'Solving the last layer effectively in 4 steps.'}
             </p>
           </div>
           <div className="md:w-1/2 flex justify-center">

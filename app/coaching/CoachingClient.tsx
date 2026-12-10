@@ -29,7 +29,7 @@ const cnt = {
       { title: 'Multi-Event Specialist', desc: 'Expertise across various WCA events.' },
       { title: 'Identify & Strengthen', desc: 'Personalized analysis of your weaknesses.' },
       { title: 'Standardize Foundation', desc: 'Refining fundamental techniques.' },
-      { title: 'Taylor-made Advice', desc: 'Custom drills for your turning style.' },
+      { title: 'Tailor-made Advice', desc: 'Custom drills for your turning style.' },
     ],
   },
   th: {
@@ -85,7 +85,7 @@ const translations: Record<string, {
 }> = {
   en: {
     title: 'Elite Speedcubing Coaching',
-    subtitle: 'Break through your plateaus with personalized training in advanced methods from a well-rounded competitive experience coach.',
+    subtitle: 'Break through your plateaus with personalized training in advanced methods from a coach with well-rounded competitive experience.',
     pricingTitle: 'Coaching Options',
     bookTitle: 'Reserve Your Session',
     formGoal: 'Your Goal / Focus for this session',
@@ -102,7 +102,7 @@ const translations: Record<string, {
     perksDesc: 'Your name & email auto-fill at checkout.',
     perksReturn: p => ` Returning clients unlock a discounted ${p} rate on 1-hr sessions.`,
     perksSignIn: 'Sign In',
-    returnLabel: 'Return Client',
+    returnLabel: 'Returning Client',
     returnSaved: p => `Saved ${p}`,
     packSaving: p => `Save ${p}`,
     packSavingDesc: 'vs individual sessions',
@@ -123,7 +123,7 @@ const translations: Record<string, {
     previewNote: d => `Preview: showing prices for ${d} (Bangkok time). Only on preview and local builds.`,
     errPriceChanged: p => `Your booking wasn't saved because the price changed to ${p} while you were booking. If you've already paid, message us on Facebook and we'll sort it out.`,
     errNotEligible: "The returning-client rate isn't available for this account. Please choose the regular 1-hour session.",
-    returnTeaser: 'Return Client Rate — Unlocked',
+    returnTeaser: 'Returning Client Rate — Unlocked',
     returnTeaserSub: 'Available after completing a 1-hr session.',
     returnSignIn: 'Sign in to check eligibility',
     tabCritique: 'Critique', tabLive: 'Live Sessions', tabPack: 'Mastery Pack',
@@ -224,8 +224,8 @@ const translations: Record<string, {
         name: 'Mastery Pack Live 1-on-1 (4 Sessions)',
         desc: [
           'Comprehensive progression with a structured 4-week training plan',
-          'Weekly check in to track your progress',
-          'Focus on all aspects; Algorithm, Ergonomics and Efficiencies.',
+          'Weekly check-in to track your progress',
+          'Focus on all aspects: algorithms, ergonomics and efficiency.',
         ],
       },
     ],
