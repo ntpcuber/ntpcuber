@@ -8,9 +8,13 @@ import {
 } from '@/lib/coaching/status'
 import { sessionMinutes } from '@/lib/coaching/availability'
 import { isMissingTable, isOverlap } from '@/lib/server/sessions'
+import { syncCalendar } from '@/lib/server/calendarSync'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const RETURN_COLUMNS = 'id, status, meet_link, session_at, sessions_used'
+
+// Creating Calendar events goes through Apps Script and can take a few seconds per session.
+export const maxDuration = 60
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { admin, error } = await requireAdmin(req)
@@ -76,6 +80,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
   }
 
+  // { sync_calendar: true } on its own just retries the Calendar sync.
+  const syncOnly = body.sync_calendar === true && Object.keys(update).length === 0
+  if (syncOnly) {
+    const calendar = await syncCalendar(admin, id)
+    const { data: current, error: readError } = await admin
+      .from('coaching_bookings').select(RETURN_COLUMNS).eq('id', id).maybeSingle()
+    if (readError) return jsonError(readError.message, 500)
+    if (!current) return jsonError('Booking not found', 404)
+    return NextResponse.json({ ...current, calendar_error: calendar.ok ? undefined : calendar.error })
+  }
+
   if (Object.keys(update).length === 0) return jsonError('Nothing to update', 400)
 
   // Keep the calendar (coaching_sessions) in step with the session time,
@@ -103,6 +118,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       .eq('booking_id', id)
       .eq('status', 'scheduled')
     if (cancelError && !isMissingTable(cancelError)) console.error('Freeing slots failed for booking', id, cancelError)
+  }
+
+  // Calendar: create, move or delete events (and send the emails). A failure
+  // never undoes the save; the admin page shows it and offers Retry.
+  if ('status' in update || 'session_at' in update) {
+    const calendar = await syncCalendar(admin, id)
+    if (!calendar.ok) console.error('Calendar sync failed for booking', id, calendar.error)
+    return NextResponse.json({
+      ...data,
+      meet_link: calendar.meetLink !== undefined ? calendar.meetLink : data.meet_link,
+      calendar_error: calendar.ok ? undefined : calendar.error,
+    })
   }
   return NextResponse.json(data)
 }

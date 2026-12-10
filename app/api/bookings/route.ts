@@ -5,12 +5,13 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient, jsonError, readJsonObject } from '@/lib/server/adminAuth'
 import { resolvePricingDate } from '@/lib/server/pricingDate'
-import { PAID_STATUSES } from '@/lib/coaching/status'
+import { PAID_STATUSES, fmtSessionRange } from '@/lib/coaching/status'
 import {
   SERVICE_NAME_EN, acceptedAmounts, isCritique, isServiceCode, priceAt,
 } from '@/lib/coaching/pricing'
 import { isFreeSlot, toSlotIso } from '@/lib/coaching/slots'
 import { isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
+import { callAppsScript } from '@/lib/server/appsScript'
 
 const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -172,38 +173,26 @@ export async function POST(req: Request) {
   }
 
   // ── Notify Apps Script (sheet / email). Best-effort: the booking is already saved.
-  let notified = false
-  const scriptUrl = process.env.GOOGLE_SCRIPT_URL
-  if (scriptUrl) {
-    try {
-      const res = await fetch(scriptUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          bookingId:     saved.id,
-          name, email,
-          service:       SERVICE_NAME_EN[code],
-          amount:        expectedAmount,
-          goal:          goal ?? '',
-          availableDate: availableDays ?? '',
-          preferredTime: slotLabel || (preferredTime ?? ''),
-          secondaryTime: '',
-          sessionStart:  slotStart ?? '',
-          videoLink:     videoLink ?? '',
-          wcaEvent:      wcaEvent ?? '',
-          receiptData,
-          receiptName,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      })
-      notified = res.ok
-      if (!res.ok) console.error('Apps Script returned', res.status, 'for booking', saved.id)
-    } catch (err) {
-      console.error('Apps Script forward failed for booking', saved.id, err)
-    }
-  } else {
-    console.error('GOOGLE_SCRIPT_URL is not set; booking', saved.id, 'was saved but not forwarded')
-  }
+  const endIso = slotStart ? new Date(endMs).toISOString() : ''
+  const reply = await callAppsScript('booking', {
+    bookingId:     saved.id,
+    name, email,
+    service:       SERVICE_NAME_EN[code],
+    amount:        expectedAmount,
+    goal:          goal ?? '',
+    availableDate: availableDays ?? '',
+    preferredTime: slotLabel || (preferredTime ?? ''),
+    secondaryTime: '',
+    sessionStart:  slotStart ?? '',
+    sessionWhenEn: slotStart ? fmtSessionRange(slotStart, endIso, 'en') : '',
+    sessionWhenTh: slotStart ? fmtSessionRange(slotStart, endIso, 'th') : '',
+    videoLink:     videoLink ?? '',
+    wcaEvent:      wcaEvent ?? '',
+    receiptData,
+    receiptName,
+  }, 15_000)
+  const notified = reply.ok
+  if (!reply.ok) console.error('Apps Script failed for booking', saved.id, reply.error)
 
   return NextResponse.json({ ok: true, id: saved.id, amount: expectedAmount, notified })
 }

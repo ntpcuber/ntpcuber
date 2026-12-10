@@ -65,3 +65,19 @@ export function fmtSessionTime(iso: string, lang: 'en' | 'th'): string {
     hourCycle: 'h23', timeZone: 'Asia/Bangkok',
   }).format(new Date(iso))
 }
+
+/**
+ * Date and time range of a session for emails, in Bangkok time, e.g.
+ * "Sat, Dec 20 · 14:00–15:00 (Bangkok time)" / "ส. 20 ธ.ค. · 14:00–15:00 น. (เวลาไทย)".
+ */
+export function fmtSessionRange(startIso: string, endIso: string, lang: 'en' | 'th'): string {
+  const day = new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Bangkok',
+  }).format(new Date(startIso))
+  const time = (iso: string) => new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Bangkok',
+  }).format(new Date(iso))
+  return lang === 'th'
+    ? `${day} · ${time(startIso)}–${time(endIso)} น. (เวลาไทย)`
+    : `${day} · ${time(startIso)}–${time(endIso)} (Bangkok time)`
+}

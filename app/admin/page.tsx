@@ -15,6 +15,8 @@ interface Booking {
   meet_link?: string | null; session_at?: string | null; sessions_used?: number
 }
 type BookingPatch = Partial<Pick<Booking, 'status' | 'meet_link' | 'session_at' | 'sessions_used'>>
+/** What PATCH /api/admin/bookings/[id] sends back: the saved fields, plus any Calendar problem. */
+type BookingPatchReply = BookingPatch & { calendar_error?: string }
 interface Purchase { id: string; user_id: string; course_slug: string; purchased_at: string; amount_thb?: number; email?: string; userName?: string }
 interface UserRow { user_id: string; name: string; email: string; joined: string; bookings: number; courses: number }
 
@@ -36,6 +38,8 @@ export default function AdminPage() {
   const [grantError, setGrantError] = useState('')
   const [grantOpen, setGrantOpen] = useState(false)
   const [toast, setToast] = useState('')
+  // Last Google Calendar error per booking ('' = fine), shown with a Retry button.
+  const [calendarErrors, setCalendarErrors] = useState<Record<string, string>>({})
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   useEffect(() => {
@@ -48,9 +52,9 @@ export default function AdminPage() {
     })
   }, [])
 
-  function showToast(msg: string) {
+  function showToast(msg: string, ms = 3000) {
     setToast(msg)
-    setTimeout(() => setToast(''), 3000)
+    setTimeout(() => setToast(''), ms)
   }
 
   function selectTab(t: Tab) {
@@ -128,12 +132,15 @@ export default function AdminPage() {
 
   // Saves any of status / meet_link / session_at / sessions_used and merges the
   // server's answer (it may also move the status when the counter changes).
-  async function updateBooking(id: string, patch: BookingPatch, okMsg: string): Promise<boolean> {
-    const { data, error } = await adminFetch<BookingPatch>(`/api/admin/bookings/${id}`, 'PATCH', patch)
+  async function updateBooking(id: string, patch: BookingPatch | { sync_calendar: true }, okMsg: string): Promise<boolean> {
+    const { data, error } = await adminFetch<BookingPatchReply>(`/api/admin/bookings/${id}`, 'PATCH', patch)
     if (error || !data) { showToast('Update failed: ' + (error ?? 'no response')); return false }
-    setBookings(prev => prev.map(b => b.id === id ? { ...b, ...data } : b))
-    setDetail(d => d?.id === id ? { ...d, ...data } : d)
-    showToast(okMsg)
+    const { calendar_error: calendarError, ...saved } = data
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, ...saved } : b))
+    setDetail(d => d?.id === id ? { ...d, ...saved } : d)
+    setCalendarErrors(prev => ({ ...prev, [id]: calendarError ?? '' }))
+    if (calendarError) showToast('Saved, but Google Calendar failed: ' + calendarError, 8000)
+    else showToast(okMsg)
     return true
   }
 
@@ -426,7 +433,12 @@ export default function AdminPage() {
                 <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
               )}
             </div>
-            <SessionEditor key={detail.id} booking={detail} onSave={updateBooking} />
+            <SessionEditor
+              key={`${detail.id}|${detail.meet_link ?? ''}|${detail.session_at ?? ''}`}
+              booking={detail}
+              onSave={updateBooking}
+              calendarError={calendarErrors[detail.id] ?? ''}
+            />
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#4a5252]">Status</span>
@@ -478,9 +490,10 @@ export default function AdminPage() {
 }
 // Meet link, session time and the sessions counter, inside the booking detail modal.
 // Keyed by booking id, so the drafts reset when another booking is opened.
-function SessionEditor({ booking, onSave }: {
+function SessionEditor({ booking, onSave, calendarError }: {
   booking: Booking
-  onSave: (id: string, patch: BookingPatch, okMsg: string) => Promise<boolean>
+  onSave: (id: string, patch: BookingPatch | { sync_calendar: true }, okMsg: string) => Promise<boolean>
+  calendarError: string
 }) {
   const [link, setLink] = useState(booking.meet_link ?? '')
   const [time, setTime] = useState(toBangkokInput(booking.session_at))
@@ -500,6 +513,12 @@ function SessionEditor({ booking, onSave }: {
     const ok = await onSave(booking.id, { meet_link: trimmed || null, session_at: fromBangkokInput(time) || null }, 'Session details saved')
     setSaving(false)
     if (ok) setLink(trimmed)
+  }
+
+  async function retryCalendar() {
+    setSaving(true)
+    await onSave(booking.id, { sync_calendar: true }, 'Google Calendar synced')
+    setSaving(false)
   }
 
   async function step(delta: number) {
@@ -526,8 +545,17 @@ function SessionEditor({ booking, onSave }: {
             <input id="session-at" type="datetime-local" value={time} onChange={e => setTime(e.target.value)} className={inputCls} />
           </div>
           {err && <p className="text-red-600 font-mono text-[11px] dark:text-red-400">{err}</p>}
+          {calendarError && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+              <p className="text-[11px] text-amber-800 dark:text-amber-200 break-words">Google Calendar: {calendarError}</p>
+              <button onClick={retryCalendar} disabled={saving}
+                className="shrink-0 px-3 py-1 border border-amber-400 rounded-lg text-[11px] font-semibold text-amber-800 disabled:opacity-40 dark:text-amber-200">
+                Retry
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">Shown on the student&apos;s dashboard while the booking is confirmed or ongoing.</p>
+            <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">Shown on the student&apos;s dashboard while the booking is confirmed or ongoing. Confirming a booking creates the Google Calendar event and Meet link.</p>
             <button onClick={save} disabled={!dirty || saving}
               className="shrink-0 px-4 py-1.5 bg-green-100 border border-green-300 text-green-700 rounded-lg text-[12px] font-semibold disabled:opacity-40 dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400">
               {saving ? 'Saving…' : 'Save'}
