@@ -33,8 +33,13 @@ function doPost(e) {
     // Once SECRET is set, every request must carry it. Before that, only
     // bookings are accepted, so the site keeps working while you switch over.
     if (secret) {
-      if (data.secret !== secret) return reply({ result: 'error', error: 'unauthorized' });
+      if (data.secret !== secret) {
+        console.warn('Refused: the password from the website does not match SECRET (website sent ' +
+          (data.secret ? data.secret.length + ' characters' : 'no password') + ', SECRET has ' + secret.length + ')');
+        return reply({ result: 'error', error: 'unauthorized' });
+      }
     } else if (action !== 'booking') {
+      console.warn('Refused ' + action + ': SECRET is not set in Script Properties');
       return reply({ result: 'error', error: 'SECRET is not set in Script Properties' });
     }
 
@@ -43,14 +48,20 @@ function doPost(e) {
       folderId: props.getProperty('RECEIPT_FOLDER_ID'),
       siteUrl: (props.getProperty('SITE_URL') || 'https://ntpcuber.vercel.app').replace(/\/$/, ''),
     };
-    if (!config.adminEmail) return reply({ result: 'error', error: 'ADMIN_EMAIL is not set in Script Properties' });
+    if (!config.adminEmail) {
+      console.warn('Stopped: ADMIN_EMAIL is not set in Script Properties');
+      return reply({ result: 'error', error: 'ADMIN_EMAIL is not set in Script Properties' });
+    }
+    console.log('Action: ' + action + (data.bookingId ? ', booking ' + data.bookingId : ''));
 
     switch (action) {
       case 'booking':    return reply(handleBooking(data, config));
       case 'confirm':    return reply(handleConfirm(data, config));
       case 'reschedule': return reply(handleReschedule(data, config));
       case 'cancel':     return reply(handleCancel(data, config));
-      default:           return reply({ result: 'error', error: 'unknown action: ' + action });
+      default:
+        console.warn('Unknown action: ' + action);
+        return reply({ result: 'error', error: 'unknown action: ' + action });
     }
   } catch (err) {
     console.error('Error: ' + err);
