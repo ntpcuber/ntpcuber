@@ -18,7 +18,7 @@ const cllData: AlgSet[] = [
   {
     id: 'antisune',
     title: 'CLL Antisune',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-asune-01.png', alg: "L' U' L U' L' U2 L",                                        alt: "alt: [U'] R U2 R' U' R U' R'" },
@@ -46,7 +46,7 @@ const cllData: AlgSet[] = [
   {
     id: 'u',
     title: 'CLL U',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-u-01.png', alg: "[U'] R2' F2 R U R' F R2 U2' R' U' R",                         alt: "alt: [U] R U2' R' U' R U' R2' F2 R U R' F R" },
@@ -74,7 +74,7 @@ const cllData: AlgSet[] = [
   {
     id: 'pi',
     title: 'CLL Pi',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-pi-01.png', alg: "F R U R' U' R U R' U' F'",                                   alt: "alt: R' U R2 U' R2' U' R2 U R'" },

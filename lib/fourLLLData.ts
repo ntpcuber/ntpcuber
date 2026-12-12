@@ -23,7 +23,7 @@ export interface MegaSection {
   id: 'eo' | 'co' | 'ep' | 'cp'
   titleEn: string
   titleTh: string
-  /** Extra class on <section>, e.g. "bg-neutral-900" */
+  /** Extra class on <section>, e.g. "bg-neutral-100 dark:bg-neutral-900" */
   sectionClass: string
   groups: MegaGroup[]
 }

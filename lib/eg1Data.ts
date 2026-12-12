@@ -18,7 +18,7 @@ const eg1Data: AlgSet[] = [
   {
     id: 'antisune',
     title: 'EG-1 Antisune',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-asune-01.png', alg: "[U'] R' F R2 U R' F' U' R U' R'",                           alt: "alt: [U] B U' R2' F2 U' F" },
@@ -46,7 +46,7 @@ const eg1Data: AlgSet[] = [
   {
     id: 'u',
     title: 'EG-1 U',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-u-01.png', alg: "[x U2] R' U R' U' R U' R' U' F2 R2" },
@@ -74,7 +74,7 @@ const eg1Data: AlgSet[] = [
   {
     id: 'pi',
     title: 'EG-1 Pi',
-    sectionClass: 'bg-neutral-900',
+    sectionClass: 'bg-neutral-100 dark:bg-neutral-900',
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
     cases: [
       { img: '/image/cll-pi-01.png', alg: "[U] F U' R' F R U' F2 R U R'",                               alt: "alt: [x2 U] R' F R2 U' R2' F  R' F2 R2" },

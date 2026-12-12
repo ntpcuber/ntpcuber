@@ -9,7 +9,7 @@ export interface AlgCase {
 export interface AlgSet {
   id: string         // used as anchor href, e.g. "sune"
   title: string      // section heading, e.g. "CLL Sune"
-  sectionClass: string  // extra class on <section>, e.g. "bg-neutral-900"
+  sectionClass: string  // extra class on <section>, e.g. "bg-neutral-100 dark:bg-neutral-900"
   gridClass: string     // grid columns class, e.g. "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
   cases: AlgCase[]
 }
