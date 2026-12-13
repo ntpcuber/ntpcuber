@@ -42,3 +42,14 @@ values never go in `Code.gs`.
 6. In Vercel, add `GOOGLE_SCRIPT_SECRET` (Production and Preview) and redeploy.
 7. Add the same value as `SECRET` in Script Properties. From now on the
    script refuses requests without it. No redeploy needed for properties.
+
+## Notifications and Meet links
+
+Every session event gets a real Google Meet conference and your own
+notifications 30 and 10 minutes before (`REMINDERS` at the top of `Code.gs`).
+Google applies event notifications to the organizer only; students keep
+their own calendar's settings.
+
+After updating to a version that adds notifications, run `fixExistingEvents`
+once: it adds them to sessions already in your calendar (guests aren't
+emailed) and logs any session whose Meet link is only in Location.

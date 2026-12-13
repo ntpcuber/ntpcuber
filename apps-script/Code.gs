@@ -23,6 +23,13 @@
 const TZ = 'Asia/Bangkok';
 const CALENDAR_ID = 'primary';
 
+// Your own Calendar notifications for every session (Google applies event
+// reminders to the organizer only; students keep their own calendar settings).
+const REMINDERS = {
+  useDefault: false,
+  overrides: [{ method: 'popup', minutes: 30 }, { method: 'popup', minutes: 10 }],
+};
+
 function doPost(e) {
   try {
     const data = JSON.parse(e.postData.contents);
@@ -165,9 +172,13 @@ function handleConfirm(data, config) {
     attendees: [{ email: data.email, displayName: data.name }],
     guestsCanInviteOthers: false,
     guestsCanModify: false,
+    reminders: REMINDERS,
   };
 
-  // Meet link: reuse the pack's first event's, else a link pasted in admin, else a new one.
+  // A real Google Meet conference (the "Join with Google Meet" button): the
+  // Mastery Pack's earlier session's, else a new one. A link saved on the
+  // booking earlier (pasted by hand, or left from a cancelled event) is
+  // replaced: the site saves the new link and the email below sends it.
   if (data.reuseEventId) {
     const first = Calendar.Events.get(CALENDAR_ID, data.reuseEventId);
     if (first.conferenceData) {
@@ -179,13 +190,9 @@ function handleConfirm(data, config) {
     }
   }
   if (!resource.conferenceData) {
-    if (isMeetLink(data.meetLink)) {
-      resource.location = data.meetLink;
-    } else {
-      resource.conferenceData = {
-        createRequest: { requestId: String(data.sessionId), conferenceSolutionKey: { type: 'hangoutsMeet' } },
-      };
-    }
+    resource.conferenceData = {
+      createRequest: { requestId: String(data.sessionId), conferenceSolutionKey: { type: 'hangoutsMeet' } },
+    };
   }
 
   // The event id comes from the session id, so a retry never makes a second event.
@@ -204,7 +211,7 @@ function handleConfirm(data, config) {
     }
   }
 
-  const meetLink = waitForMeetLink(event) || (isMeetLink(data.meetLink) ? data.meetLink : '');
+  const meetLink = waitForMeetLink(event);
 
   if (isNew) {
     const sessionLine = data.sessionsTotal > 1 ? ' (' + data.sessionNumber + '/' + data.sessionsTotal + ')' : '';
@@ -232,7 +239,7 @@ function handleConfirm(data, config) {
 
 function handleReschedule(data, config) {
   const event = Calendar.Events.patch(
-    { start: { dateTime: data.start, timeZone: TZ }, end: { dateTime: data.end, timeZone: TZ } },
+    { start: { dateTime: data.start, timeZone: TZ }, end: { dateTime: data.end, timeZone: TZ }, reminders: REMINDERS },
     CALENDAR_ID, data.eventId, { sendUpdates: 'all' }
   );
   const meetLink = event.hangoutLink || (isMeetLink(data.meetLink) ? data.meetLink : '');
@@ -364,6 +371,43 @@ function authorize() {
   MailApp.getRemainingDailyQuota();
   Calendar.CalendarList.get(CALENDAR_ID);
   console.log('Authorized. Emails left today: ' + MailApp.getRemainingDailyQuota());
+}
+
+/**
+ * Run once after updating: adds your 30- and 10-minute notifications to the
+ * sessions already in your calendar (next 90 days). Guests are not emailed.
+ * Also lists sessions whose Meet link is only in Location, so you can decide
+ * what to do with them; it doesn't change their link, because the student
+ * already has that one by email.
+ */
+function fixExistingEvents() {
+  const now = new Date();
+  const until = new Date(now.getTime() + 90 * 24 * 3600 * 1000);
+  let pageToken;
+  let updated = 0;
+  const locationOnly = [];
+  do {
+    const page = Calendar.Events.list(CALENDAR_ID, {
+      timeMin: now.toISOString(), timeMax: until.toISOString(),
+      singleEvents: true, maxResults: 250, pageToken: pageToken,
+    });
+    (page.items || []).forEach(function (ev) {
+      if (String(ev.id).indexOf('ntp') !== 0 || ev.status === 'cancelled') return;
+      Calendar.Events.patch({ reminders: REMINDERS }, CALENDAR_ID, ev.id, { sendUpdates: 'none' });
+      updated++;
+      if (!ev.conferenceData) {
+        locationOnly.push((ev.start && ev.start.dateTime) + '  ' + ev.summary + '  ' + (ev.location || '(no link)'));
+      }
+    });
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+
+  console.log('Notifications added to ' + updated + ' session(s).');
+  if (locationOnly.length) {
+    console.log('Meet link only in Location (' + locationOnly.length + '):\n' + locationOnly.join('\n'));
+  } else {
+    console.log('Every session has a real Google Meet.');
+  }
 }
 
 /** Creates a test event with a Meet link tomorrow, logs the link, then deletes it. No emails. */

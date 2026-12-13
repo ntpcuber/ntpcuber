@@ -93,7 +93,8 @@ export async function syncCalendar(admin: SupabaseClient, bookingId: string): Pr
         if (!r.ok || !r.eventId) { errors.push(`create: ${r.error ?? 'no event id'}`); continue }
         s.calendar_event_id = r.eventId
         await setSession(s.id, { calendar_event_id: r.eventId, calendar_starts_at: s.starts_at })
-        if (!meetLink && r.meetLink) {
+        // The event's own Meet is the one to use, even if another link was saved before.
+        if (r.meetLink && r.meetLink !== meetLink) {
           meetLink = r.meetLink
           await admin.from('coaching_bookings').update({ meet_link: meetLink }).eq('id', bookingId)
         }
