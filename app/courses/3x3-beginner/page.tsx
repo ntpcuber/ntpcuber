@@ -28,9 +28,9 @@ const COURSE_LESSONS = [
   { id: 6, duration: "5:10", url: "https://www.youtube.com/watch?v=GOdY9xbi9AM",
     title: { en: "7. Step 6: Orienting the Yellow Corners (Sune)", th: "7. ขั้นที่ 6: พลิกมุมสีเหลือง (ซูน · ปลา)" } },
   { id: 7, duration: "3:20", url: "https://www.youtube.com/watch?v=eE-PvOC58kw",
-    title: { en: "8. Step 7: Positioning the Yellow Corners", th: "8. ขั้นที่ 7: จัดตำแหน่งมุมสีเหลือง" } },
+    title: { en: "8. Step 7: Permuting the Yellow Corners", th: "8. ขั้นที่ 7: ย้ายมุมสีเหลือง" } },
   { id: 8, duration: "3:50", url: "https://www.youtube.com/watch?v=h2dmYAtmMkg",
-    title: { en: "9. Step 8: Positioning the Yellow Edges (Final Step)", th: "9. ขั้นที่ 8: สลับขอบสีเหลือง (ขั้นสุดท้าย)" } },
+    title: { en: "9. Step 8: Permuting the Yellow Edges (Final Step)", th: "9. ขั้นที่ 8: ย้ายขอบสีเหลือง (ขั้นสุดท้าย)" } },
 ];
 
 const content = {
