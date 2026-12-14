@@ -1,5 +1,9 @@
 'use client'
 
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { getUser } from '@/lib/supabase'
 import { useLang } from '@/context/LanguageContext'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 
@@ -14,10 +18,8 @@ const content = {
     badgeThai: '🇹🇭 Thai',
     course1Title: "Stepping into Cubing: The Beginner's Method",
     course1Desc: "Learn the easiest way to solve a Rubik's cube, with minimum algorithms. Perfect for absolute beginners with zero experience.",
-    // btnStartLearning: 'Start Learning',
-    btnStartLearning: 'Coming Soon',
-    // btnSignInToAccess: 'Sign in to Access',
-    btnSignInToAccess: 'Coming Soon',
+    btnStartLearning: 'Start Learning',
+    btnSignInToAccess: 'Sign in to Access',
     signInNote: 'Free — account required',
     previewCourse: 'Preview Course',
     // Course 2
@@ -46,10 +48,8 @@ const content = {
     badgeThai: '🇹🇭 ภาษาไทย',
     course1Title: 'เริ่มต้นแก้รูบิก: วิธีสำหรับมือใหม่',
     course1Desc: 'เรียนรู้วิธีที่ง่ายที่สุดในการแก้รูบิก ด้วยจำนวนสูตรน้อยที่สุด เหมาะสำหรับผู้เริ่มต้นที่ไม่มีประสบการณ์มาก่อน',
-    // btnStartLearning: 'เริ่มเรียนเลย',
-    btnStartLearning: 'เร็ว ๆ นี้',
-    // btnSignInToAccess: 'เข้าสู่ระบบเพื่อเรียน',
-    btnSignInToAccess: 'เร็ว ๆ นี้',
+    btnStartLearning: 'เริ่มเรียนเลย',
+    btnSignInToAccess: 'เข้าสู่ระบบเพื่อเรียน',
     signInNote: 'ฟรี — ต้องมีบัญชีผู้ใช้',
     previewCourse: 'ดูตัวอย่างคอร์ส',
     // Course 2
@@ -74,6 +74,11 @@ export default function CoursesPage() {
   const { lang } = useLang()
   const c = content[lang]
   const revealRef = useScrollReveal()
+  const [user, setUser] = useState<User | null | undefined>(undefined) // undefined = still checking
+
+  useEffect(() => {
+    getUser().then(u => setUser(u ?? null))
+  }, [])
 
   return (
     <div ref={revealRef}>
@@ -118,13 +123,25 @@ export default function CoursesPage() {
               <h3 className="text-xl font-bold mb-2 text-neutral-900 dark:text-white">{c.course1Title}</h3>
               <p className="text-neutral-600 dark:text-neutral-400 text-sm mb-6 flex-1">{c.course1Desc}</p>
 
-              <div className="mt-auto">
-                <button
-                  disabled
-                  className="w-full py-3 rounded-xl font-bold bg-neutral-200 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-600 cursor-not-allowed"
-                >
-                  {c.badgeComingSoon}
-                </button>
+              <div className="mt-auto space-y-2">
+                {user === undefined ? (
+                  <div className="w-full h-12 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                ) : user ? (
+                  <Link
+                    href="/courses/3x3-beginner"
+                    className="block text-center py-3 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                  >
+                    {c.btnStartLearning}
+                  </Link>
+                ) : (
+                  <Link
+                    href="/login?next=/courses/3x3-beginner"
+                    className="block text-center py-3 rounded-xl font-bold bg-neutral-900 hover:bg-indigo-600 text-white dark:bg-neutral-800 dark:hover:bg-indigo-600 transition"
+                  >
+                    {c.btnSignInToAccess}
+                  </Link>
+                )}
+                <p className="text-center text-xs text-neutral-500">{c.signInNote}</p>
               </div>
             </div>
           </div>
