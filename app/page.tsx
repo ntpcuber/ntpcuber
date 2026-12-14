@@ -34,9 +34,16 @@ const content = {
     resourcesText: 'Algorithms and tips.',
     // contactTitle: 'Book a Session',
     coursesTitle: 'Online Course',
-    coursesSubtitle: 'I am currently filming and structuring these modules. Stay tuned!',
+    coursesSubtitle: 'My free beginner course is out now, and more courses are on the way.',
+    featuredCourse: {
+      badgeNew: 'New',
+      badgeFree: 'Free',
+      badgeLessons: '9 Lessons',
+      title: "Stepping into Cubing: The Beginner's Method",
+      desc: "Solve your first Rubik's cube step by step, from zero. Taught in Thai with on-screen moves and tips.",
+      cta: 'Start learning for free',
+    },
     courseComingSoon: [
-      { title: '3x3 Fundamentals',    desc: 'Mastering the cross, basic F2L, and intuitive 2-look LL.' },
       { title: 'Advanced F2L',        desc: 'Solving cases from different angles and reducing rotations.' },
       { title: 'The Sub-10 Path',     desc: 'Advanced look-ahead, efficiency, and full ZBLL/COLL subsets.' },
     ],
@@ -96,9 +103,16 @@ const content = {
     resourcesText: 'สูตรการหมุนและแผนฝึก',
     // contactTitle: 'จองคลาสโค้ช',
     coursesTitle: 'คอร์สเรียนออนไลน์',
-    coursesSubtitle: 'กำลังเตรียมเนื้อหาและถ่ายทำคอร์สเรียนคุณภาพสูง เร็วๆ นี้!',
+    coursesSubtitle: 'คอร์สมือใหม่เปิดให้เรียนฟรีแล้ว! และคอร์สอื่น ๆ กำลังตามมาเร็ว ๆ นี้',
+    featuredCourse: {
+      badgeNew: 'ใหม่',
+      badgeFree: 'ฟรี',
+      badgeLessons: '9 บทเรียน',
+      title: 'เริ่มต้นแก้รูบิก: วิธีสำหรับมือใหม่',
+      desc: 'แก้รูบิกลูกแรกให้ได้ ทีละขั้นตั้งแต่ศูนย์ สอนเป็นภาษาไทย มีสูตรขึ้นบนจอและเคล็ดลับตลอดคอร์ส',
+      cta: 'เริ่มเรียนฟรี',
+    },
     courseComingSoon: [
-      { title: 'พื้นฐาน 3x3',   desc: 'เจาะลึกการทำ Cross, F2L พื้นฐาน และการแก้แบบ 2-look.' },
       { title: 'F2L ขั้นสูง',   desc: 'เทคนิคการเก็บคู่จากทุกมุมและการลดจำนวนการหมุนลูก.' },
       { title: 'เส้นทางสู่ Sub-10', desc: 'เทคนิคการมองล่วงหน้า ความคล่องตัว และสูตร ZBLL.' },
     ],
@@ -324,7 +338,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── Courses (Coming Soon) ── */}
+      {/* ── Courses ── */}
       <section id="courses" className="py-12 md:py-24 relative">
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
@@ -338,6 +352,40 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            {/* Featured: the beginner course, now live */}
+            <Link
+              href="/courses/3x3-beginner"
+              className="group relative flex flex-col bg-white dark:bg-neutral-900 border-2 border-indigo-500/60 hover:border-indigo-500 rounded-3xl overflow-hidden shadow-lg shadow-indigo-500/10 hover:shadow-indigo-500/25 transition"
+            >
+              <div className="relative aspect-video overflow-hidden">
+                <Image
+                  src="/image/course_thumb_3x3beginner.png"
+                  alt={c.featuredCourse.title}
+                  fill
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="absolute bottom-4 left-4 text-[11px] font-bold uppercase tracking-widest text-white bg-indigo-600 px-3 py-1 rounded-full shadow">
+                  {c.featuredCourse.badgeNew}
+                </span>
+              </div>
+              <div className="p-6 md:p-8 flex flex-col flex-1">
+                <div className="flex gap-2 mb-3 flex-wrap">
+                  <span className="text-[10px] bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30 px-2 py-1 rounded uppercase font-bold">
+                    {c.featuredCourse.badgeFree}
+                  </span>
+                  <span className="text-[10px] bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 px-2 py-1 rounded uppercase font-bold">
+                    {c.featuredCourse.badgeLessons}
+                  </span>
+                </div>
+                <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-3">{c.featuredCourse.title}</h3>
+                <p className="text-neutral-600 dark:text-neutral-400 text-sm leading-relaxed mb-6 flex-1">{c.featuredCourse.desc}</p>
+                <span className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-semibold group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors">
+                  {c.featuredCourse.cta} <ChevronRight />
+                </span>
+              </div>
+            </Link>
+
             {c.courseComingSoon.map((card, i) => (
               <div key={i} className="relative bg-neutral-100 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-800 p-8 rounded-3xl overflow-hidden group">
                 {/* Overlay */}
