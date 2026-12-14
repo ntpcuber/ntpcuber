@@ -12,28 +12,25 @@ const COURSE_SLUG = "3x3-beginner";
 const LEGACY_PROGRESS_KEY = "3x3-beginner-progress";
 const COMPLETE_THRESHOLD = 0.9;
 
-// TODO: lessons 2–9 still use a placeholder video — swap in the real URLs when recorded.
-const PLACEHOLDER_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-
 const COURSE_LESSONS = [
-  { id: 0, duration: "3:45", url: "https://www.youtube.com/watch?v=304Lk12rBsc",
+  { id: 0, duration: "1:29", url: "https://www.youtube.com/watch?v=wN403wm5-1U",
     title: { en: "1. Introduction to the 3x3 Cube", th: "1. รู้จักรูบิก 3x3" } },
-  { id: 1, duration: "5:20", url: PLACEHOLDER_URL,
-    title: { en: "2. Understanding the Pieces & Notation", th: "2. ทำความเข้าใจชิ้นส่วนและสัญลักษณ์การหมุน" } },
-  { id: 2, duration: "8:15", url: PLACEHOLDER_URL,
-    title: { en: "3. Step 1: The Daisy & White Cross", th: "3. ขั้นที่ 1: ดอกเดซี่และกากบาทสีขาว" } },
-  { id: 3, duration: "7:30", url: PLACEHOLDER_URL,
-    title: { en: "4. Step 2: First Layer Corners", th: "4. ขั้นที่ 2: มุมชั้นแรก" } },
-  { id: 4, duration: "9:05", url: PLACEHOLDER_URL,
-    title: { en: "5. Step 3: Second Layer Edges", th: "5. ขั้นที่ 3: ขอบชั้นที่สอง" } },
-  { id: 5, duration: "6:40", url: PLACEHOLDER_URL,
-    title: { en: "6. Step 4: The Yellow Cross", th: "6. ขั้นที่ 4: กากบาทสีเหลือง" } },
-  { id: 6, duration: "5:50", url: PLACEHOLDER_URL,
-    title: { en: "7. Step 5: Positioning Yellow Edges", th: "7. ขั้นที่ 5: จัดตำแหน่งขอบสีเหลือง" } },
-  { id: 7, duration: "6:10", url: PLACEHOLDER_URL,
-    title: { en: "8. Step 6: Positioning Yellow Corners", th: "8. ขั้นที่ 6: จัดตำแหน่งมุมสีเหลือง" } },
-  { id: 8, duration: "4:25", url: PLACEHOLDER_URL,
-    title: { en: "9. Step 7: Orienting Yellow Corners (Final Step)", th: "9. ขั้นที่ 7: หมุนมุมสีเหลืองให้ถูกทิศ (ขั้นสุดท้าย)" } },
+  { id: 1, duration: "7:21", url: "https://www.youtube.com/watch?v=tbNwAfwxCnA",
+    title: { en: "2. Step 1: The Daisy", th: "2. ขั้นที่ 1: ดอกเดซี่ (ขาวล้อมเหลือง)" } },
+  { id: 2, duration: "1:55", url: "https://www.youtube.com/watch?v=gg-CPAa0Enc",
+    title: { en: "3. Step 2: The White Cross", th: "3. ขั้นที่ 2: กากบาทสีขาว" } },
+  { id: 3, duration: "7:06", url: "https://www.youtube.com/watch?v=lN_JtnMOSKI",
+    title: { en: "4. Step 3: First Layer Corners", th: "4. ขั้นที่ 3: มุมชั้นแรก" } },
+  { id: 4, duration: "6:27", url: "https://www.youtube.com/watch?v=QLB_IQ4DDq8",
+    title: { en: "5. Step 4: Second Layer Edges", th: "5. ขั้นที่ 4: ขอบชั้นที่สอง" } },
+  { id: 5, duration: "3:34", url: "https://www.youtube.com/watch?v=dQHXrXP3KII",
+    title: { en: "6. Step 5: The Yellow Cross", th: "6. ขั้นที่ 5: กากบาทสีเหลือง" } },
+  { id: 6, duration: "5:10", url: "https://www.youtube.com/watch?v=GOdY9xbi9AM",
+    title: { en: "7. Step 6: Orienting the Yellow Corners (Sune)", th: "7. ขั้นที่ 6: พลิกมุมสีเหลือง (ซูน · ปลา)" } },
+  { id: 7, duration: "3:20", url: "https://www.youtube.com/watch?v=eE-PvOC58kw",
+    title: { en: "8. Step 7: Positioning the Yellow Corners", th: "8. ขั้นที่ 7: จัดตำแหน่งมุมสีเหลือง" } },
+  { id: 8, duration: "3:50", url: "https://www.youtube.com/watch?v=h2dmYAtmMkg",
+    title: { en: "9. Step 8: Positioning the Yellow Edges (Final Step)", th: "9. ขั้นที่ 8: สลับขอบสีเหลือง (ขั้นสุดท้าย)" } },
 ];
 
 const content = {
