@@ -7,31 +7,11 @@ import { CheckCircle, Circle } from "lucide-react";
 import { getUser } from "@/lib/supabase";
 import { useLang } from "@/context/LanguageContext";
 import CoursePlayer, { type PlayerPrefs } from "@/components/CoursePlayer";
+import { BEGINNER_COURSE_SLUG as COURSE_SLUG, COURSE_LESSONS } from "@/lib/beginnerCourse";
+import { fetchProgress, saveProgressRemote } from "@/lib/courseProgress";
 
-const COURSE_SLUG = "3x3-beginner";
 const LEGACY_PROGRESS_KEY = "3x3-beginner-progress";
 const COMPLETE_THRESHOLD = 0.9;
-
-const COURSE_LESSONS = [
-  { id: 0, duration: "1:29", url: "https://www.youtube.com/watch?v=wN403wm5-1U",
-    title: { en: "1. Introduction to the 3x3 Cube", th: "1. รู้จักรูบิก 3x3" } },
-  { id: 1, duration: "7:21", url: "https://www.youtube.com/watch?v=tbNwAfwxCnA",
-    title: { en: "2. Step 1: The Daisy", th: "2. ขั้นที่ 1: ดอกเดซี่ (ขาวล้อมเหลือง)" } },
-  { id: 2, duration: "1:55", url: "https://www.youtube.com/watch?v=gg-CPAa0Enc",
-    title: { en: "3. Step 2: The White Cross", th: "3. ขั้นที่ 2: กากบาทสีขาว" } },
-  { id: 3, duration: "7:06", url: "https://www.youtube.com/watch?v=lN_JtnMOSKI",
-    title: { en: "4. Step 3: First Layer Corners", th: "4. ขั้นที่ 3: มุมชั้นแรก" } },
-  { id: 4, duration: "6:27", url: "https://www.youtube.com/watch?v=QLB_IQ4DDq8",
-    title: { en: "5. Step 4: Second Layer Edges", th: "5. ขั้นที่ 4: ขอบชั้นที่สอง" } },
-  { id: 5, duration: "3:34", url: "https://www.youtube.com/watch?v=dQHXrXP3KII",
-    title: { en: "6. Step 5: The Yellow Cross", th: "6. ขั้นที่ 5: กากบาทสีเหลือง" } },
-  { id: 6, duration: "5:10", url: "https://www.youtube.com/watch?v=GOdY9xbi9AM",
-    title: { en: "7. Step 6: Orienting the Yellow Corners (Sune)", th: "7. ขั้นที่ 6: พลิกมุมสีเหลือง (ซูน · ปลา)" } },
-  { id: 7, duration: "3:20", url: "https://www.youtube.com/watch?v=eE-PvOC58kw",
-    title: { en: "8. Step 7: Permuting the Yellow Corners", th: "8. ขั้นที่ 7: ย้ายมุมสีเหลือง" } },
-  { id: 8, duration: "3:50", url: "https://www.youtube.com/watch?v=h2dmYAtmMkg",
-    title: { en: "9. Step 8: Permuting the Yellow Edges (Final Step)", th: "9. ขั้นที่ 8: ย้ายขอบสีเหลือง (ขั้นสุดท้าย)" } },
-];
 
 const content = {
   en: {
@@ -81,6 +61,11 @@ const content = {
 };
 
 const progressKey = (userId: string) => `${COURSE_SLUG}-progress:${userId}`;
+// Set once this browser's old, local-only progress has been copied to the database.
+const syncedKey = (userId: string) => `${COURSE_SLUG}-synced:${userId}`;
+
+const isLessonId = (n: unknown): n is number =>
+  Number.isInteger(n) && (n as number) >= 0 && (n as number) < COURSE_LESSONS.length;
 
 /** Reads saved progress; bad or missing data means "no progress", never a crash. */
 function loadProgress(userId: string): number[] {
@@ -89,10 +74,7 @@ function loadProgress(userId: string): number[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const valid = parsed.filter(
-      (n): n is number => Number.isInteger(n) && n >= 0 && n < COURSE_LESSONS.length,
-    );
-    return [...new Set(valid)];
+    return [...new Set(parsed.filter(isLessonId))];
   } catch {
     return [];
   }
@@ -105,6 +87,33 @@ function saveProgress(userId: string, lessons: number[]) {
   } catch {
     // Storage full or blocked (private mode) — progress just won't persist.
   }
+}
+
+function isSynced(userId: string): boolean {
+  try { return localStorage.getItem(syncedKey(userId)) === "1"; } catch { return false; }
+}
+
+function markSynced(userId: string) {
+  try { localStorage.setItem(syncedKey(userId), "1"); } catch { /* ignore */ }
+}
+
+/**
+ * Works out where the student is: the database copy wins, except the first time a
+ * browser syncs, when its local-only progress is merged in so nothing is lost.
+ * Also records the visit (last active) in the database.
+ */
+async function loadAndSyncProgress(userId: string): Promise<{ completed: number[]; lastLesson: number }> {
+  const local = loadProgress(userId);
+  const remote = await fetchProgress(userId, COURSE_SLUG);
+  if (remote === null) return { completed: local, lastLesson: 0 }; // offline / table missing
+
+  const remoteDone = (remote?.completed_lessons ?? []).filter(isLessonId);
+  const completed = isSynced(userId) ? remoteDone : [...new Set([...remoteDone, ...local])];
+  const lastLesson = isLessonId(remote?.last_lesson) ? remote.last_lesson : 0;
+
+  saveProgress(userId, completed);
+  if (await saveProgressRemote(userId, COURSE_SLUG, completed, lastLesson)) markSynced(userId);
+  return { completed, lastLesson };
 }
 
 export default function BeginnerCoursePage() {
@@ -120,6 +129,8 @@ export default function BeginnerCoursePage() {
 
   // Lessons the user un-ticked by hand; auto-complete leaves them alone until the lesson changes.
   const manuallyUnmarkedRef = useRef<Set<number>>(new Set());
+  // Latest completed list, for handlers that fire between renders.
+  const completedRef = useRef<number[]>([]);
 
   // ── Auth guard + load progress ──────────────────────────────────────────────
   useEffect(() => {
@@ -128,8 +139,12 @@ export default function BeginnerCoursePage() {
         router.replace(`/login?next=/courses/${COURSE_SLUG}`);
         return;
       }
-      setCompletedLessons(loadProgress(user.id));
-      setUserId(user.id);
+      loadAndSyncProgress(user.id).then(({ completed, lastLesson }) => {
+        completedRef.current = completed;
+        setCompletedLessons(completed);
+        setCurrentIndex(lastLesson); // pick up where they left off
+        setUserId(user.id);
+      });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -148,13 +163,13 @@ export default function BeginnerCoursePage() {
 
   // ── Handlers ────────────────────────────────────────────────────────────────
   const setLessonComplete = (idx: number, complete: boolean) => {
-    setCompletedLessons((prev) => {
-      const has = prev.includes(idx);
-      if (has === complete) return prev; // idempotent — no duplicates, no extra renders
-      const next = complete ? [...prev, idx] : prev.filter((i) => i !== idx);
-      saveProgress(userId, next);
-      return next;
-    });
+    const prev = completedRef.current;
+    if (prev.includes(idx) === complete) return; // idempotent — no duplicates, no extra saves
+    const next = complete ? [...prev, idx] : prev.filter((i) => i !== idx);
+    completedRef.current = next;
+    setCompletedLessons(next);
+    saveProgress(userId, next);
+    void saveProgressRemote(userId, COURSE_SLUG, next, currentIndex);
   };
 
   const goToLesson = (idx: number) => {
@@ -162,6 +177,7 @@ export default function BeginnerCoursePage() {
     manuallyUnmarkedRef.current.clear();
     setAutoPlay(true);
     setCurrentIndex(idx);
+    void saveProgressRemote(userId, COURSE_SLUG, completedRef.current, idx);
   };
 
   const handleProgress = (fraction: number) => {

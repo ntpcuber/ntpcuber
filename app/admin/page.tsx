@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, getUser } from '@/lib/supabase'
+import { BEGINNER_COURSE_SLUG, COURSE_LESSONS } from '@/lib/beginnerCourse'
+import type { CourseProgressRow } from '@/lib/courseProgress'
 import {
   BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fromBangkokInput, isLiveService, sessionsTotal, toBangkokInput,
 } from '@/lib/coaching/status'
@@ -20,7 +22,23 @@ type BookingPatchReply = BookingPatch & { calendar_error?: string }
 interface Purchase { id: string; user_id: string; course_slug: string; purchased_at: string; amount_thb?: number; email?: string; userName?: string }
 interface UserRow { user_id: string; name: string; email: string; joined: string; bookings: number; courses: number }
 
-type Tab = 'bookings' | 'users' | 'courses'
+interface ProgressView {
+  user_id: string; email: string; name: string; enrolled: string
+  done: number[]; furthest: number | null; lastSeen: string | null
+}
+
+type Tab = 'bookings' | 'users' | 'courses' | 'progress'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** "today", "3 days ago", or a date for anything older than a month. */
+function timeAgo(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 30) return `${days} days ago`
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+}
 
 export default function AdminPage() {
   const router = useRouter()
@@ -29,6 +47,9 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [users, setUsers] = useState<UserRow[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
+  const [progress, setProgress] = useState<CourseProgressRow[]>([])
+  const [progressError, setProgressError] = useState('')
+  const [progressSearch, setProgressSearch] = useState('')
   const [bookingSearch, setBookingSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [detail, setDetail] = useState<Booking | null>(null)
@@ -48,7 +69,7 @@ export default function AdminPage() {
       const isAdmin = (u.app_metadata as Record<string,unknown>)?.is_admin === true
       if (!isAdmin) { router.replace('/'); return }
       setReady(true)
-      await Promise.all([loadBookings(), loadUsers(), loadPurchases()])
+      await Promise.all([loadBookings(), loadUsers(), loadPurchases(), loadProgress()])
     })
   }, [])
 
@@ -107,6 +128,23 @@ export default function AdminPage() {
     const userMap: Record<string,{email:string;name:string}> = {}
     ;(bk||[]).forEach(b => { userMap[b.user_id] = { email: b.email, name: b.name } })
     setPurchases((data||[]).map(p => ({ ...p, email: userMap[p.user_id]?.email||'—', userName: userMap[p.user_id]?.name||'—' })))
+  }
+
+  async function loadProgress() {
+    const { data, error } = await supabase
+      .from('course_progress')
+      .select('user_id,course_slug,completed_lessons,last_lesson,last_seen_at')
+      .eq('course_slug', BEGINNER_COURSE_SLUG)
+    if (error) {
+      setProgressError(
+        error.code === '42P01' || error.code === 'PGRST205' || /course_progress/.test(error.message)
+          ? 'The course_progress table doesn\u2019t exist yet. Run supabase/migrations/20261215000000_course_progress.sql in the Supabase SQL Editor.'
+          : 'Could not load progress: ' + error.message,
+      )
+      return
+    }
+    setProgressError('')
+    setProgress(data || [])
   }
 
   // Calls an admin-only server route with the current session token.
@@ -175,6 +213,35 @@ export default function AdminPage() {
     return (!q || [b.name,b.email,b.service,b.wca_event].some(v => v?.toLowerCase().includes(q))) && (!statusFilter || b.status === statusFilter)
   })
 
+  // One row per student enrolled in the beginner course (or with saved progress).
+  const progressViews: ProgressView[] = (() => {
+    const userById = Object.fromEntries(users.map(u => [u.user_id, u]))
+    const byUser: Record<string, ProgressView> = {}
+    const view = (id: string, enrolled: string): ProgressView =>
+      byUser[id] ??= {
+        user_id: id, email: userById[id]?.email ?? '—', name: userById[id]?.name ?? '—',
+        enrolled, done: [], furthest: null, lastSeen: null,
+      }
+    purchases.filter(p => p.course_slug === BEGINNER_COURSE_SLUG).forEach(p => view(p.user_id, p.purchased_at))
+    progress.forEach(r => {
+      const v = view(r.user_id, r.last_seen_at)
+      v.done = r.completed_lessons.filter(i => i >= 0 && i < COURSE_LESSONS.length)
+      v.furthest = Math.max(r.last_lesson ?? -1, ...v.done, -1)
+      if (v.furthest < 0) v.furthest = null
+      v.lastSeen = r.last_seen_at
+    })
+    return Object.values(byUser).sort((a, b) =>
+      a.lastSeen && b.lastSeen ? b.lastSeen.localeCompare(a.lastSeen)
+        : a.lastSeen ? -1 : b.lastSeen ? 1 : b.enrolled.localeCompare(a.enrolled))
+  })()
+  const filteredProgress = progressViews.filter(v => {
+    const q = progressSearch.toLowerCase()
+    return !q || [v.email, v.name].some(x => x.toLowerCase().includes(q))
+  })
+  const progressStarted = progressViews.filter(v => v.lastSeen).length
+  const progressFinished = progressViews.filter(v => v.done.length === COURSE_LESSONS.length).length
+  const progressActiveWeek = progressViews.filter(v => v.lastSeen && Date.now() - new Date(v.lastSeen).getTime() < 7 * DAY_MS).length
+
   const statTotal = bookings.length
   const statPending = bookings.filter(b => b.status === 'pending').length
   const statRevenue = bookings.reduce((s, b) => s + (b.amount_thb || 0), 0)
@@ -229,12 +296,12 @@ export default function AdminPage() {
             </svg>
           </button>
         </div>
-        {(['bookings','users','courses'] as Tab[]).map(t => (
+        {(['bookings','users','courses','progress'] as Tab[]).map(t => (
           <button key={t} onClick={() => selectTab(t)}
             className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-medium border-l-2 transition-all ${tab === t ? 'text-green-600 border-green-500 bg-green-500/10 dark:text-green-400 dark:border-green-400 dark:bg-green-400/6' : 'text-neutral-500 border-transparent hover:text-neutral-900 dark:text-[#4a5252] dark:hover:text-[#d4d8d8]'}`}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
             <span className={`ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded ${tab === t ? 'bg-green-500/15 text-green-600 dark:bg-green-400/15 dark:text-green-400' : 'bg-neutral-200 text-neutral-500 dark:bg-[#242b2b] dark:text-[#4a5252]'}`}>
-              {t === 'bookings' ? bookings.length : t === 'users' ? users.length : purchases.length}
+              {t === 'bookings' ? bookings.length : t === 'users' ? users.length : t === 'courses' ? purchases.length : progressStarted}
             </span>
           </button>
         ))}
@@ -409,6 +476,90 @@ export default function AdminPage() {
                   </table>
                 </div>
               </div>
+            </>
+          )}
+
+          {/* Progress */}
+          {tab === 'progress' && (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#4a5252]">3x3 Beginner Course · Student Progress</span>
+                <input value={progressSearch} onChange={e => setProgressSearch(e.target.value)} placeholder="Search…"
+                  className="bg-white border border-neutral-300 text-neutral-900 dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8] px-3 py-1.5 rounded-lg text-[12px] outline-none focus:border-green-500 w-full sm:w-48" />
+              </div>
+
+              {progressError ? (
+                <div className="bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-[10px] p-4 text-[12px]">{progressError}</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                    {([
+                      ['Enrolled', progressViews.length, 'signed up'],
+                      ['Started', progressStarted, 'opened the course'],
+                      ['Finished', progressFinished, `all ${COURSE_LESSONS.length} lessons`],
+                      ['Active', progressActiveWeek, 'last 7 days'],
+                    ] as [string, number, string][]).map(([label, val, sub]) => (
+                      <div key={label} className="bg-white border border-neutral-200 rounded-[10px] px-4 py-3 dark:bg-[#080909] dark:border-[#1a1f1f]">
+                        <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#4a5252]">{label}</p>
+                        <p className="text-[20px] font-bold text-neutral-900 dark:text-[#d4d8d8] leading-tight">{val}</p>
+                        <p className="text-[10px] text-neutral-500 dark:text-[#4a5252]">{sub}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="bg-neutral-100 border border-neutral-200 rounded-[10px] overflow-hidden dark:bg-[#0e1010] dark:border-[#1a1f1f]">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[720px] border-collapse">
+                        <thead>
+                          <tr className="border-b border-neutral-200 dark:border-[#1a1f1f]">
+                            {['Student','Progress','Lessons','Furthest lesson','Last active'].map(h => (
+                              <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#4a5252]">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredProgress.length === 0 ? (
+                            <tr><td colSpan={5} className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#4a5252]">No students found</td></tr>
+                          ) : filteredProgress.map(v => {
+                            const pct = Math.round(v.done.length / COURSE_LESSONS.length * 100)
+                            const finished = v.done.length === COURSE_LESSONS.length
+                            return (
+                              <tr key={v.user_id} className="border-b border-neutral-200 hover:bg-neutral-200/60 dark:border-[#1a1f1f] dark:hover:bg-white/[0.018]">
+                                <td className="px-4 py-3"><p className="font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{v.email}</p><p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">{v.name}</p></td>
+                                <td className="px-4 py-3 w-44">
+                                  <div className="flex items-center gap-2">
+                                    <div className="flex-1 h-1.5 rounded-full bg-neutral-200 dark:bg-[#242b2b] overflow-hidden">
+                                      <div className={`h-full ${finished ? 'bg-green-500' : 'bg-indigo-500'}`} style={{ width: `${pct}%` }} />
+                                    </div>
+                                    <span className={`font-mono text-[11px] ${finished ? 'text-green-600 dark:text-green-400' : 'text-neutral-700 dark:text-[#d4d8d8]'}`}>{v.done.length}/{COURSE_LESSONS.length}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex gap-1">
+                                    {COURSE_LESSONS.map(l => (
+                                      <span key={l.id} title={l.title.en}
+                                        className={`w-3 h-3 rounded-[3px] ${v.done.includes(l.id) ? 'bg-green-500' : 'bg-neutral-300 dark:bg-[#242b2b]'}`} />
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-[12px] text-neutral-800 dark:text-[#d4d8d8]">
+                                  {v.furthest === null ? <span className="text-neutral-500 dark:text-[#4a5252]">—</span> : COURSE_LESSONS[v.furthest].title.en}
+                                </td>
+                                <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">
+                                  {v.lastSeen ? timeAgo(v.lastSeen) : <span className="text-neutral-500 dark:text-[#4a5252]">not opened yet</span>}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[11px] text-neutral-500 dark:text-[#4a5252]">
+                    Progress saved before this tab existed stays in each student&apos;s browser until they next open the course.
+                  </p>
+                </>
+              )}
             </>
           )}
         </div>
