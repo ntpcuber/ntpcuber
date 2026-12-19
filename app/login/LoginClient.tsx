@@ -5,10 +5,22 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { signIn, signUp, signInWithGoogle, getUser, supabase } from '@/lib/supabase'
 
+/**
+ * Where to go after signing in, from ?next=. Only a path on this site is
+ * allowed, so a link like /login?next=https://other-site can't send people
+ * to another website once they've signed in.
+ */
+function safeNext(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return null
+  // Browsers treat "\" like "/" and drop tabs/newlines, so "/\evil.com" would leave the site.
+  if (/[\\\s]/.test(value) || [...value].some(ch => ch.charCodeAt(0) < 32)) return null
+  return value
+}
+
 export default function LoginClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const next = searchParams.get('next') || '/dashboard'
+  const next = safeNext(searchParams.get('next')) || '/dashboard'
 
   const [tab, setTab] = useState<'login' | 'signup'>('login')
   const [loading, setLoading] = useState(false)
@@ -23,7 +35,7 @@ export default function LoginClient() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) {
         const isAdmin = (session.user?.app_metadata as Record<string, unknown>)?.is_admin === true
-        router.replace(searchParams.get('next') || (isAdmin ? '/admin' : '/dashboard'))
+        router.replace(safeNext(searchParams.get('next')) || (isAdmin ? '/admin' : '/dashboard'))
       }
     })
 
@@ -37,7 +49,7 @@ export default function LoginClient() {
     try {
       const data = await signIn(fd.get('email') as string, fd.get('password') as string)
       const isAdmin = (data.user?.app_metadata as Record<string, unknown>)?.is_admin === true
-      router.replace(searchParams.get('next') || (isAdmin ? '/admin' : '/dashboard'))
+      router.replace(safeNext(searchParams.get('next')) || (isAdmin ? '/admin' : '/dashboard'))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
