@@ -660,8 +660,13 @@ function SessionEditor({ booking, onSave, calendarError }: {
     setErr('')
     const trimmed = link.trim()
     if (trimmed && !MEET_LINK_RE.test(trimmed)) { setErr('Paste a Google Meet link, e.g. https://meet.google.com/abc-defg-hij'); return }
+    // Send only what changed: resending an unchanged session time that has already
+    // passed would make the server add a second session at that time and refuse it.
+    const patch: BookingPatch = {}
+    if (trimmed !== (booking.meet_link ?? '')) patch.meet_link = trimmed || null
+    if (time !== toBangkokInput(booking.session_at)) patch.session_at = fromBangkokInput(time) || null
     setSaving(true)
-    const ok = await onSave(booking.id, { meet_link: trimmed || null, session_at: fromBangkokInput(time) || null }, 'Session details saved')
+    const ok = await onSave(booking.id, patch, 'Session details saved')
     setSaving(false)
     if (ok) setLink(trimmed)
   }
