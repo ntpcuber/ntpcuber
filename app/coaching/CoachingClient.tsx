@@ -11,6 +11,7 @@ import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
 import SlotPicker, { fmtSlotRange } from '@/components/SlotPicker'
 import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
+import { PAID_STATUSES } from '@/lib/coaching/status'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -562,13 +563,14 @@ export default function CoachingClient({ pricing, pricingPreview }: {
       if (!name) setName(user.user_metadata?.full_name || '')
       if (!email) setEmail(user.email || '')
 
-      // Check for a confirmed or completed 1-hr session (older bookings may be saved under the Thai name)
+      // Same check as the server (/api/bookings): a confirmed, ongoing or completed
+      // 1-hr session (older bookings may be saved under the Thai name)
       const { data } = await supabase
         .from('coaching_bookings')
         .select('id')
         .eq('user_id', user.id)
         .or('service.ilike.%1 Hour%,service.ilike.%1 ชั่วโมง%')
-        .in('status', ['confirmed', 'completed'])
+        .in('status', [...PAID_STATUSES])
         .limit(1)
 
       setHasPreviousSession((data?.length ?? 0) > 0)
