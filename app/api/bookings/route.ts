@@ -5,11 +5,11 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient, jsonError, readJsonObject } from '@/lib/server/adminAuth'
 import { resolvePricingDate } from '@/lib/server/pricingDate'
-import { PAID_STATUSES, fmtSessionRange } from '@/lib/coaching/status'
+import { PAID_STATUSES, fmtWeeklySessions } from '@/lib/coaching/status'
 import {
   SERVICE_NAME_EN, acceptedAmounts, isCritique, isServiceCode, priceAt,
 } from '@/lib/coaching/pricing'
-import { isFreeSlot, toSlotIso } from '@/lib/coaching/slots'
+import { isFreeSlot, toSlotIso, weeklyStarts } from '@/lib/coaching/slots'
 import { isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
 import { callAppsScript } from '@/lib/server/appsScript'
 
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
   // ── Session time: must still be free ───────────────────────────────────────
   const input = slotStart ? slotInput(code, new Date(), now, []) : null
   if (slotStart && input) {
-    const { busy, missingTable, error } = await loadBusy(admin, new Date())
+    const { busy, missingTable, error } = await loadBusy(admin, new Date(), { weeks: input.weeks })
     if (missingTable) return jsonError('setup_required', 503)
     if (error) {
       console.error('Loading sessions failed:', error)
@@ -124,12 +124,16 @@ export async function POST(req: Request) {
     }
   }
   const startMs = slotStart ? Date.parse(slotStart) : 0
-  const endMs = input ? startMs + input.durationMin * 60_000 : 0
+  const sessionMs = input ? input.durationMin * 60_000 : 0
+  const endMs = startMs + sessionMs
+  // Every session this booking holds: one, or four weeks in a row for the Mastery Pack.
+  const starts = slotStart && input ? weeklyStarts(startMs, input.weeks) : []
   // Older admin views and the Apps Script sheet read these columns.
   const availableDays = slotStart ? [WEEKDAYS[new Date(startMs + 7 * 3_600_000).getUTCDay()]] : null
   const preferredTime = slotStart ? slotStart.slice(11, 16) : null
   const slotLabel = slotStart
-    ? `${slotStart.slice(0, 10)} ${preferredTime}–${toSlotIso(endMs).slice(11, 16)} (Bangkok)`
+    ? `${slotStart.slice(0, 10)} ${preferredTime}–${toSlotIso(endMs).slice(11, 16)} (Bangkok)` +
+      (starts.length > 1 ? `, weekly ×${starts.length}` : '')
     : ''
 
   // ── Save: the database is the source of truth ──────────────────────────────
@@ -156,14 +160,18 @@ export async function POST(req: Request) {
     return jsonError('save_failed', 500)
   }
 
-  // ── Reserve the slot. The database refuses overlaps, so if another student
+  // ── Reserve the slot(s). The database refuses overlaps, so if another student
   //    got there a moment earlier, undo the booking and ask for another time.
-  if (slotStart) {
-    const { error: sessionError } = await admin.from('coaching_sessions').insert({
-      booking_id: saved.id,
-      starts_at:  new Date(startMs).toISOString(),
-      ends_at:    new Date(endMs).toISOString(),
-    })
+  //    All weeks go in one insert (one SQL statement), so either every week is
+  //    held or none is.
+  if (starts.length > 0) {
+    const { error: sessionError } = await admin.from('coaching_sessions').insert(
+      starts.map(s => ({
+        booking_id: saved.id,
+        starts_at:  new Date(s).toISOString(),
+        ends_at:    new Date(s + sessionMs).toISOString(),
+      })),
+    )
     if (sessionError) {
       await admin.from('coaching_bookings').delete().eq('id', saved.id)
       if (isOverlap(sessionError)) return NextResponse.json({ error: 'slot_taken' }, { status: 409 })
@@ -184,8 +192,8 @@ export async function POST(req: Request) {
     preferredTime: slotLabel || (preferredTime ?? ''),
     secondaryTime: '',
     sessionStart:  slotStart ?? '',
-    sessionWhenEn: slotStart ? fmtSessionRange(slotStart, endIso, 'en') : '',
-    sessionWhenTh: slotStart ? fmtSessionRange(slotStart, endIso, 'th') : '',
+    sessionWhenEn: slotStart ? fmtWeeklySessions(slotStart, endIso, starts.length, 'en') : '',
+    sessionWhenTh: slotStart ? fmtWeeklySessions(slotStart, endIso, starts.length, 'th') : '',
     videoLink:     videoLink ?? '',
     wcaEvent:      wcaEvent ?? '',
     receiptData,

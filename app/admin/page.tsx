@@ -7,7 +7,8 @@ import { supabase, getUser } from '@/lib/supabase'
 import { BEGINNER_COURSE_SLUG, COURSE_LESSONS } from '@/lib/beginnerCourse'
 import type { CourseProgressRow } from '@/lib/courseProgress'
 import {
-  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fromBangkokInput, isLiveService, sessionsTotal, toBangkokInput,
+  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fmtSessionTime, fromBangkokInput, isLiveService, sessionsTotal,
+  toBangkokInput,
 } from '@/lib/coaching/status'
 
 interface Booking {
@@ -590,6 +591,15 @@ export default function AdminPage() {
               onSave={updateBooking}
               calendarError={calendarErrors[detail.id] ?? ''}
             />
+            {sessionsTotal(detail.service) > 1 && isLiveService(detail.service) && (
+              <PackWeeks
+                key={`${detail.id}|${detail.session_at ?? ''}|${detail.sessions_used ?? 0}|${detail.status}`}
+                booking={detail}
+                adminFetch={adminFetch}
+                onCalendarError={msg => setCalendarErrors(prev => ({ ...prev, [detail.id]: msg }))}
+                showToast={showToast}
+              />
+            )}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#4a5252]">Status</span>
@@ -729,6 +739,116 @@ function SessionEditor({ booking, onSave, calendarError }: {
           </div>
           <p className="text-[11px] text-neutral-500 dark:text-[#4a5252] mt-1.5">Status follows the counter: some done → ongoing, all done → completed.</p>
         </div>
+      )}
+    </div>
+  )
+}
+
+type AdminFetch = <T = unknown>(path: string, method: string, body?: unknown) => Promise<{ data?: T; error?: string }>
+type SkipReason = 'taken' | 'time_off' | 'past_use_by'
+interface PackWeeksInfo { upcoming: string[]; toAdd: number }
+interface AddWeeksReply { added: string[]; skipped: { start: string; reason: SkipReason }[]; upcoming: string[]; calendar_error?: string }
+
+const SKIP_REASON: Record<SkipReason, string> = {
+  taken: 'another student has this time',
+  time_off: 'a day off',
+  past_use_by: 'after the promo use-by date',
+}
+
+// Mastery Pack: the weeks held in the calendar, and "Add remaining weeks" for
+// packs booked before the site held all four weeks at booking time.
+function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
+  booking: Booking
+  adminFetch: AdminFetch
+  onCalendarError: (msg: string) => void
+  showToast: (msg: string, ms?: number) => void
+}) {
+  const [info, setInfo] = useState<PackWeeksInfo | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [notHeld, setNotHeld] = useState<AddWeeksReply['skipped']>([])
+
+  useEffect(() => {
+    let cancelled = false
+    adminFetch<PackWeeksInfo>(`/api/admin/bookings/${booking.id}/weeks`, 'GET').then(({ data, error }) => {
+      if (cancelled) return
+      if (data) setInfo(data)
+      else setLoadError(error ?? 'no response')
+    })
+    return () => { cancelled = true }
+  }, [booking.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const invites = booking.status === 'confirmed' || booking.status === 'ongoing'
+  const open = booking.status !== 'cancelled' && booking.status !== 'completed'
+
+  async function addWeeks() {
+    if (!info) return
+    const n = info.toAdd
+    const weeks = `${n} more week${n === 1 ? '' : 's'}`
+    const question = invites
+      ? `Hold ${weeks} at the same day and time?\n\nThis booking is ${booking.status}, so the student gets a Google Calendar invite email for each new week straight away.`
+      : `Hold ${weeks} at the same day and time?\n\nThe student gets the Calendar invites when you confirm the booking.`
+    if (!confirm(question)) return
+    setAdding(true)
+    const { data, error } = await adminFetch<AddWeeksReply>(`/api/admin/bookings/${booking.id}/weeks`, 'POST')
+    setAdding(false)
+    if (error || !data) { showToast('Adding weeks failed: ' + (error ?? 'no response'), 8000); return }
+    setInfo({ upcoming: data.upcoming, toAdd: Math.max(0, n - data.added.length) })
+    setNotHeld(data.skipped)
+    onCalendarError(data.calendar_error ?? '')
+    const msg = data.added.length
+      ? `Held ${data.added.length} more week${data.added.length === 1 ? '' : 's'}`
+      : 'No weeks held'
+    if (data.calendar_error) showToast(`${msg}, but Google Calendar failed: ${data.calendar_error}`, 8000)
+    else showToast(msg)
+  }
+
+  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#4a5252]'
+
+  return (
+    <div className="pt-4 mb-5 border-t border-neutral-200 dark:border-[#1a1f1f] space-y-2">
+      <span className={labelCls}>Upcoming weeks held</span>
+      {loadError ? (
+        <p className="text-red-600 font-mono text-[11px] dark:text-red-400">Couldn&apos;t load the held weeks: {loadError}</p>
+      ) : !info ? (
+        <p className="text-[12px] text-neutral-500 dark:text-[#4a5252]">Loading…</p>
+      ) : (
+        <>
+          {info.upcoming.length === 0 ? (
+            <p className="text-[12px] text-neutral-500 dark:text-[#4a5252]">None</p>
+          ) : (
+            <ul className="text-[12px] text-neutral-800 dark:text-[#d4d8d8] space-y-0.5">
+              {info.upcoming.map(t => <li key={t}>{fmtSessionTime(t, 'en')}</li>)}
+            </ul>
+          )}
+          {notHeld.length > 0 && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="font-semibold mb-0.5">Not held:</p>
+              <ul>
+                {notHeld.map(w => <li key={w.start}>{fmtSessionTime(w.start, 'en')}: {SKIP_REASON[w.reason]}</li>)}
+              </ul>
+              <p className="mt-1">Press the button again to try the week after, or agree another time with the student.</p>
+            </div>
+          )}
+          {open && info.toAdd > 0 && (
+            info.upcoming.length === 0 ? (
+              <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">
+                {info.toAdd} week{info.toAdd === 1 ? '' : 's'} still to hold. Set the next session time above first.
+              </p>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">
+                  {info.toAdd} week{info.toAdd === 1 ? '' : 's'} still to hold (4 − sessions done − weeks held), at the same day and time as the last one.
+                  {invites ? ' The student gets a Calendar invite email for each new week.' : ' Invites go out when you confirm.'}
+                </p>
+                <button onClick={addWeeks} disabled={adding}
+                  className="shrink-0 px-4 py-1.5 bg-green-100 border border-green-300 text-green-700 rounded-lg text-[12px] font-semibold disabled:opacity-40 dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400">
+                  {adding ? 'Adding…' : 'Add remaining weeks'}
+                </button>
+              </div>
+            )
+          )}
+        </>
       )}
     </div>
   )

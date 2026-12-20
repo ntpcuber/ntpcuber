@@ -19,6 +19,8 @@ const T = {
     none: 'No free times in the next 3 weeks. Please message me on Facebook and we’ll find a time.',
     pickDate: 'Pick a date above to see its times.',
     setupMissing: 'Preview only: the sessions table isn’t set up yet, so booked times aren’t hidden.',
+    weekly: (n: number) => `Mastery Pack: your ${n} sessions are at the same time every week, so only times that are free in all ${n} weeks are shown.`,
+    yourWeeks: (n: number) => `Your ${n} sessions`,
   },
   th: {
     date: '📅 เลือกวันที่',
@@ -31,6 +33,8 @@ const T = {
     none: 'ไม่มีเวลาว่างใน 3 สัปดาห์ข้างหน้า กรุณาทักมาทางเพจ Facebook เพื่อนัดเวลา',
     pickDate: 'เลือกวันที่ด้านบนเพื่อดูเวลาว่าง',
     setupMissing: 'เฉพาะหน้า preview: ยังไม่ได้สร้างตาราง sessions เวลาที่ถูกจองแล้วจึงยังไม่ถูกซ่อน',
+    weekly: (n: number) => `Mastery Pack: เรียน ${n} ครั้ง เวลาเดียวกันทุกสัปดาห์ จึงแสดงเฉพาะเวลาที่ว่างครบทั้ง ${n} สัปดาห์`,
+    yourWeeks: (n: number) => `เวลาเรียนทั้ง ${n} ครั้ง`,
   },
 }
 
@@ -55,7 +59,19 @@ export function fmtSlotRange(slot: string, minutes: number, lang: Lang) {
   return `${day} · ${hhmm(slot)}–${endTime(slot, minutes)}`
 }
 
-interface SlotData { durationMin: number; days: string[]; slots: string[]; setupMissing?: boolean }
+/**
+ * Every weekly session of a booking, e.g. "Sat, Dec 19 · 14:00–15:00" then
+ * "Sat, Dec 26 · 14:00–15:00" … (Mastery Pack: 4 weeks in a row).
+ */
+export function fmtSlotWeeks(slot: string, minutes: number, weeks: number, lang: Lang): string[] {
+  return Array.from({ length: Math.max(1, weeks) }, (_, k) => {
+    const ms = Date.parse(slot) + k * 7 * 86_400_000
+    const iso = new Date(ms + 7 * 3_600_000).toISOString().slice(0, 16) + ':00+07:00'
+    return fmtSlotRange(iso, minutes, lang)
+  })
+}
+
+interface SlotData { durationMin: number; weeks?: number; days: string[]; slots: string[]; setupMissing?: boolean }
 
 export default function SlotPicker({
   service, pricingPreview, lang, value, onChange, reloadKey, invalid,
@@ -127,12 +143,19 @@ export default function SlotPicker({
 
   const daySlots = data.slots.filter(s => s.startsWith(day))
   const freeDays = new Set(data.slots.map(s => s.slice(0, 10)))
+  const weeks = data.weeks ?? 1
 
   return (
     <div id="slot-group" className={`space-y-6 rounded-2xl ${invalid ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
       {data.setupMissing && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           {t.setupMissing}
+        </p>
+      )}
+
+      {weeks > 1 && (
+        <p className="rounded-xl border border-indigo-500/30 bg-indigo-600/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
+          {t.weekly(weeks)}
         </p>
       )}
 
@@ -199,6 +222,14 @@ export default function SlotPicker({
                 </button>
               )
             })}
+          </div>
+        )}
+        {weeks > 1 && value && data.slots.includes(value) && (
+          <div className="mt-4 text-sm text-neutral-700 dark:text-neutral-300">
+            <p className="mb-1 text-neutral-500">{t.yourWeeks(weeks)}</p>
+            <ol className="list-decimal pl-5 space-y-0.5">
+              {fmtSlotWeeks(value, data.durationMin, weeks, lang).map(w => <li key={w}>{w}</li>)}
+            </ol>
           </div>
         )}
       </div>

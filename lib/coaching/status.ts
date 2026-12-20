@@ -81,3 +81,24 @@ export function fmtSessionRange(startIso: string, endIso: string, lang: 'en' | '
     ? `${day} · ${time(startIso)}–${time(endIso)} น. (เวลาไทย)`
     : `${day} · ${time(startIso)}–${time(endIso)} (Bangkok time)`
 }
+
+/**
+ * Like fmtSessionRange, for a booking that holds the same time `weeks` weeks in
+ * a row (Mastery Pack), e.g. "Sat, Dec 26 · 14:00–15:00 (Bangkok time), then the
+ * same time on Jan 2, Jan 9 and Jan 16".
+ */
+export function fmtWeeklySessions(startIso: string, endIso: string, weeks: number, lang: 'en' | 'th'): string {
+  const first = fmtSessionRange(startIso, endIso, lang)
+  if (weeks <= 1) return first
+  const fmt = new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-US', {
+    month: 'short', day: 'numeric', timeZone: 'Asia/Bangkok',
+  })
+  const later = Array.from({ length: weeks - 1 }, (_, k) =>
+    fmt.format(new Date(Date.parse(startIso) + (k + 1) * 7 * 86_400_000)))
+  const list = lang === 'th'
+    ? later.join(', ')
+    : later.length > 1 ? `${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}` : later[0]
+  return lang === 'th'
+    ? `${first} และเวลาเดียวกันวันที่ ${list}`
+    : `${first}, then the same time on ${list}`
+}

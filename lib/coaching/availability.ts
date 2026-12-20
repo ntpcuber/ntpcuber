@@ -33,3 +33,8 @@ export function sessionMinutes(code: ServiceCode): number | null {
     default: return null
   }
 }
+
+/** Weekly sessions held when this service is booked (Mastery Pack: 4 weeks in a row). */
+export function sessionWeeks(code: ServiceCode): number {
+  return code === 'pack_4' ? 4 : 1
+}
