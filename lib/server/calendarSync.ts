@@ -9,6 +9,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ACTIVE_STATUSES, fmtSessionRange, isBookingStatus, isLiveService, sessionsTotal } from '@/lib/coaching/status'
 import { callAppsScript, calendarEnabled } from './appsScript'
+import { sessionNumber } from '@/lib/coaching/sessionNumber'
 
 interface SessionRow {
   id: string
@@ -32,7 +33,7 @@ export async function syncCalendar(admin: SupabaseClient, bookingId: string): Pr
 
   const { data: booking, error: bookingError } = await admin
     .from('coaching_bookings')
-    .select('id, name, email, service, wca_event, goal, status, meet_link')
+    .select('id, name, email, service, wca_event, goal, status, meet_link, sessions_used')
     .eq('id', bookingId)
     .maybeSingle()
   if (bookingError) return { ok: false, error: bookingError.message }
@@ -49,7 +50,8 @@ export async function syncCalendar(admin: SupabaseClient, bookingId: string): Pr
   const errors: string[] = []
   let meetLink: string | null = booking.meet_link ?? null
   const total = sessionsTotal(booking.service)
-  const counted = sessions.filter(s => s.status !== 'cancelled')
+  const used = booking.sessions_used ?? 0
+  const syncNow = Date.now()
 
   const common = (s: SessionRow) => ({
     bookingId,
@@ -63,7 +65,7 @@ export async function syncCalendar(admin: SupabaseClient, bookingId: string): Pr
     end: new Date(s.ends_at).toISOString(),
     whenEn: fmtSessionRange(s.starts_at, s.ends_at, 'en'),
     whenTh: fmtSessionRange(s.starts_at, s.ends_at, 'th'),
-    sessionNumber: counted.indexOf(s) + 1,
+    sessionNumber: sessionNumber(s, sessions, used, total, syncNow),
     sessionsTotal: total,
     meetLink: meetLink ?? '',
   })
