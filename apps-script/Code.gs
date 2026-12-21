@@ -215,17 +215,27 @@ function handleConfirm(data, config) {
 
   if (isNew) {
     const sessionLine = data.sessionsTotal > 1 ? ' (' + data.sessionNumber + '/' + data.sessionsTotal + ')' : '';
-    const en = '<p>Your payment is confirmed and your <strong>' + esc(data.service) + sessionLine + '</strong> is booked!</p>' +
+    // Payment is confirmed once, with the first session. A later session of a
+    // Mastery Pack (or one added after a time change) is just "booked".
+    const later = data.sessionsTotal > 1 && Number(data.sessionNumber) > 1;
+    const en = (later
+        ? '<p>Your next <strong>' + esc(data.service) + '</strong> session' + sessionLine + ' is booked!</p>'
+        : '<p>Your payment is confirmed and your <strong>' + esc(data.service) + sessionLine + '</strong> is booked!</p>') +
       detailsList([['WCA Event', data.wcaEvent || 'N/A'], ['Session', data.whenEn]]) +
       (meetLink ? button(meetLink, 'Join Google Meet') + '<p style="font-size:13px;color:#555">' + esc(meetLink) + '</p>' : '') +
       '<p>Please join on time with your camera on. Need to reschedule? Message me at least 24 hours before the session.</p>' +
       '<p>You can also find this link on your <a href="' + esc(config.siteUrl) + '/dashboard">dashboard</a>.</p>';
-    const th = '<p>ยืนยันการชำระเงินแล้ว <strong>' + esc(data.service) + sessionLine + '</strong> ของคุณจองเรียบร้อย!</p>' +
+    const th = (later
+        ? '<p>คลาสถัดไปของ <strong>' + esc(data.service) + '</strong>' + sessionLine + ' จองเรียบร้อยแล้ว!</p>'
+        : '<p>ยืนยันการชำระเงินแล้ว <strong>' + esc(data.service) + sessionLine + '</strong> ของคุณจองเรียบร้อย!</p>') +
       detailsList([['ประเภทที่โค้ช', data.wcaEvent || '-'], ['เวลาเรียน', data.whenTh]]) +
       (meetLink ? button(meetLink, 'เข้าห้อง Google Meet') : '') +
       '<p>กรุณาเข้าเรียนตรงเวลาและเปิดกล้องระหว่างเรียน หากต้องการเลื่อนเวลา กรุณาแจ้งล่วงหน้าอย่างน้อย 24 ชั่วโมง</p>' +
       '<p>ดูลิงก์นี้ได้ที่<a href="' + esc(config.siteUrl) + '/dashboard">แดชบอร์ด</a>ของคุณ</p>';
-    sendMail(data.email, '✅ Session Confirmed - NTP Cuber 🧊', bilingual(data.name, en, th));
+    const subject = later
+      ? '📅 Session' + sessionLine + ' Booked - NTP Cuber 🧊'
+      : '✅ Session Confirmed - NTP Cuber 🧊';
+    sendMail(data.email, subject, bilingual(data.name, en, th));
     sendMail(config.adminEmail, '✅ Confirmed: ' + plain(data.name) + ' · ' + plain(data.whenEn),
       '<p>Calendar event created and the student was emailed.</p>' +
       detailsList([['Student', data.name + ' <' + data.email + '>'], ['Service', data.service + sessionLine],
