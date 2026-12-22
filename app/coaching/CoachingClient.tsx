@@ -521,7 +521,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const [submitting, setSubmitting] = useState(false)
 
   // UI state
-  const [activeTab, setActiveTab] = useState<'critique' | 'live' | 'pack'>('critique')
+  const [activeTab, setActiveTab] = useState<'critique' | 'live' | 'pack'>('live')
   const [submitted, setSubmitted] = useState(false)
   const [slotError, setSlotError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'error' | 'success' } | null>(null)
