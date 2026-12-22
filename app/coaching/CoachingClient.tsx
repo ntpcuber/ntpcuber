@@ -9,9 +9,10 @@ import TestimonialsStack from '@/components/TestimonialsStack'
 import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
-import SlotPicker, { fmtSlotRange } from '@/components/SlotPicker'
+import SlotPicker, { fmtSlotRange, fmtSlotWeeks } from '@/components/SlotPicker'
 import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
 import { PAID_STATUSES } from '@/lib/coaching/status'
+import { sessionWeeks } from '@/lib/coaching/availability'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -1194,7 +1195,14 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                       <p className="text-sm text-neutral-800 dark:text-neutral-200">
                         <span aria-hidden="true">🗓️ </span>
                         <span className="text-neutral-500">{trans.slotChosen}: </span>
-                        <span className="font-bold">{fmtSlotRange(slotStart, slotMinutes, lang === 'th' ? 'th' : 'en')}</span>
+                        {selectedCode && sessionWeeks(selectedCode) > 1 ? (
+                          <span className="block font-bold">
+                            {fmtSlotWeeks(slotStart, slotMinutes, sessionWeeks(selectedCode), lang === 'th' ? 'th' : 'en')
+                              .map(w => <span key={w} className="block">{w}</span>)}
+                          </span>
+                        ) : (
+                          <span className="font-bold">{fmtSlotRange(slotStart, slotMinutes, lang === 'th' ? 'th' : 'en')}</span>
+                        )}
                       </p>
                       <button type="button" onClick={() => setCurrentStep(2)} className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
                         {lang === 'th' ? 'เปลี่ยน' : 'Change'}

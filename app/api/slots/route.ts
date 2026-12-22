@@ -15,7 +15,10 @@ export async function GET(req: Request) {
   const now = new Date()
   const { now: pricingNow } = resolvePricingDate(url.searchParams.get('pricingDate'))
 
-  const { busy, missingTable, error } = await loadBusy(getAdminClient(), now)
+  const base = slotInput(code, now, pricingNow, [])
+  if (!base) return jsonError('This service has no time slot', 400)
+
+  const { busy, missingTable, error } = await loadBusy(getAdminClient(), now, { weeks: base.weeks })
   if (error) {
     console.error('Loading sessions failed:', error)
     return jsonError('load_failed', 500)
@@ -23,12 +26,10 @@ export async function GET(req: Request) {
   // Before the migration is applied, production must not offer times that could double-book.
   if (missingTable && !previewAllowed()) return jsonError('not_available', 503)
 
-  const input = slotInput(code, now, pricingNow, busy)
-  if (!input) return jsonError('This service has no time slot', 400)
-
+  const input = { ...base, busy }
   const { days, slots } = freeSlots(input)
   return NextResponse.json(
-    { durationMin: input.durationMin, days, slots, setupMissing: missingTable || undefined },
+    { durationMin: input.durationMin, weeks: input.weeks ?? 1, days, slots, setupMissing: missingTable || undefined },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }
