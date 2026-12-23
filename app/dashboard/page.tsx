@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getUser, supabase } from '@/lib/supabase'
+import { takeNextAfterGoogle } from '@/lib/auth/nextPath'
 import type { User } from '@supabase/supabase-js'
 import { useLang } from '@/context/LanguageContext'
 import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
@@ -49,6 +50,10 @@ export default function DashboardPage() {
       // Add this — get the session to ensure auth headers are attached
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) { router.replace('/login?next=/dashboard'); return }
+
+      // Back from Google sign-in: go on to the page they signed in from.
+      const after = takeNextAfterGoogle()
+      if (after && after !== '/dashboard') { router.replace(after); return }
 
       const isAdmin = (u.app_metadata as Record<string, unknown>)?.is_admin === true
       if (isAdmin) { router.replace('/admin'); return }

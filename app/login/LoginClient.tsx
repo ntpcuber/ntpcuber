@@ -4,18 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { signIn, signUp, signInWithGoogle, getUser, supabase } from '@/lib/supabase'
-
-/**
- * Where to go after signing in, from ?next=. Only a path on this site is
- * allowed, so a link like /login?next=https://other-site can't send people
- * to another website once they've signed in.
- */
-function safeNext(value: string | null): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return null
-  // Browsers treat "\" like "/" and drop tabs/newlines, so "/\evil.com" would leave the site.
-  if (/[\\\s]/.test(value) || [...value].some(ch => ch.charCodeAt(0) < 32)) return null
-  return value
-}
+import { rememberNextForGoogle, safeNext } from '@/lib/auth/nextPath'
 
 export default function LoginClient() {
   const router = useRouter()
@@ -174,7 +163,11 @@ export default function LoginClient() {
           </div>
 
           {/* Google OAuth */}
-          <button onClick={() => signInWithGoogle()}
+          <button onClick={() => {
+              // Google brings people back to /dashboard; it sends them on from there.
+              rememberNextForGoogle(searchParams.get('next'))
+              signInWithGoogle()
+            }}
             className="w-full flex items-center justify-center gap-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 border border-neutral-300 dark:border-neutral-700 py-3 rounded-xl text-sm font-semibold transition active:scale-95">
             <svg viewBox="0 0 48 48" className="w-4 h-4">
               <path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 33.7 29.3 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9L38 8C34.3 4.8 29.4 3 24 3 11.8 3 2 12.8 2 25s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.4-5z"/>
