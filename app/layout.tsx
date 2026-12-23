@@ -5,7 +5,6 @@ import { ThemeProvider } from '@/context/ThemeContext'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import FloatingContact from '@/components/FloatingContact'
-import Script from 'next/script'
 import { SITE_NAME, SITE_URL } from '@/lib/site'
 import { FB_PAGE_URL, YOUTUBE_URL, WCA_URL } from '@/lib/contact'
 import { Inter, Sarabun } from 'next/font/google'
@@ -72,18 +71,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${sarabun.variable}`}>
       <head>
-        {/* Inline script — runs before paint, avoids flash */}
-        <Script
+        {/* Runs while the page is parsed, before the first paint, so the page
+            never shows the wrong theme. (next/script's beforeInteractive only
+            queues the code until Next's JS loads, which is after the paint.) */}
+        <script
           id="theme-init"
-          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                const saved = localStorage.getItem('theme');
-                const shouldDark = saved ? saved === 'dark' : true;
-                document.documentElement.classList.toggle('dark', shouldDark);
-              } catch (e) {}
-            `,
+            __html: `try{var s=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',s?s==='dark':true)}catch(e){}`,
           }}
         />
       </head>

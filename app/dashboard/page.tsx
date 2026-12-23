@@ -172,7 +172,7 @@ export default function DashboardPage() {
       <main className="max-w-5xl mx-auto px-6 py-12 space-y-12">
         {/* Profile */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-2xl font-black shrink-0 overflow-hidden">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-2xl font-black text-white shrink-0 overflow-hidden">
             {avatar ? <img src={avatar} className="w-full h-full object-cover" alt="avatar" /> : initials}
           </div>
           <div>

@@ -299,16 +299,16 @@ export default function AdminPage() {
         </div>
         {(['bookings','users','courses','progress'] as Tab[]).map(t => (
           <button key={t} onClick={() => selectTab(t)}
-            className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-medium border-l-2 transition-all ${tab === t ? 'text-green-600 border-green-500 bg-green-500/10 dark:text-green-400 dark:border-green-400 dark:bg-green-400/6' : 'text-neutral-500 border-transparent hover:text-neutral-900 dark:text-[#4a5252] dark:hover:text-[#d4d8d8]'}`}>
+            className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-medium border-l-2 transition-all ${tab === t ? 'text-green-600 border-green-500 bg-green-500/10 dark:text-green-400 dark:border-green-400 dark:bg-green-400/6' : 'text-neutral-500 border-transparent hover:text-neutral-900 dark:text-[#7c8787] dark:hover:text-[#d4d8d8]'}`}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
-            <span className={`ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded ${tab === t ? 'bg-green-500/15 text-green-600 dark:bg-green-400/15 dark:text-green-400' : 'bg-neutral-200 text-neutral-500 dark:bg-[#242b2b] dark:text-[#4a5252]'}`}>
+            <span className={`ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded ${tab === t ? 'bg-green-500/15 text-green-600 dark:bg-green-400/15 dark:text-green-400' : 'bg-neutral-200 text-neutral-500 dark:bg-[#242b2b] dark:text-[#7c8787]'}`}>
               {t === 'bookings' ? bookings.length : t === 'users' ? users.length : t === 'courses' ? purchases.length : progressStarted}
             </span>
           </button>
         ))}
         <div className="mt-auto px-5 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
           <button onClick={() => supabase.auth.signOut().then(() => router.replace('/'))}
-            className="w-full text-[11px] text-neutral-500 hover:text-neutral-900 border border-neutral-300 rounded-lg py-2 transition dark:text-[#4a5252] dark:hover:text-[#d4d8d8] dark:border-[#242b2b]">
+            className="w-full text-[11px] text-neutral-500 hover:text-neutral-900 border border-neutral-300 rounded-lg py-2 transition dark:text-[#7c8787] dark:hover:text-[#d4d8d8] dark:border-[#242b2b]">
             Sign Out
           </button>
         </div>
@@ -330,17 +330,17 @@ export default function AdminPage() {
             </button>
             <span className="font-semibold text-[13px] capitalize text-neutral-900 dark:text-[#d4d8d8] truncate">{tab}</span>
           </div>
-          <span className="hidden sm:inline font-mono text-[10px] text-neutral-500 dark:text-[#4a5252] shrink-0">{new Date().toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' })}</span>
+          <span className="hidden sm:inline font-mono text-[10px] text-neutral-500 dark:text-[#7c8787] shrink-0">{new Date().toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' })}</span>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-7">
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-7">
-            {[['Total Bookings', statTotal, 'all time', 'neutral'],['Pending', statPending, 'needs action', '#f59e0b'],['Users', users.length, 'registered', 'neutral'],['Revenue', statRevenue ? '฿'+statRevenue.toLocaleString() : '฿0', '฿ total', '#22c55e']].map(([label, val, sub, color]) => (
+            {[['Total Bookings', statTotal, 'all time', 'neutral'],['Pending', statPending, 'needs action', 'text-amber-700 dark:text-amber-500'],['Users', users.length, 'registered', 'neutral'],['Revenue', statRevenue ? '฿'+statRevenue.toLocaleString() : '฿0', '฿ total', 'text-green-700 dark:text-green-500']].map(([label, val, sub, color]) => (
               <div key={label as string} className="bg-neutral-100 border border-neutral-200 rounded-[10px] p-4 sm:p-5 dark:bg-[#0e1010] dark:border-[#1a1f1f]">
-                <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-2 dark:text-[#4a5252]">{label}</p>
-                <p className={`text-[20px] sm:text-[26px] font-bold leading-none ${color === 'neutral' ? 'text-neutral-900 dark:text-[#d4d8d8]' : ''}`} style={color === 'neutral' ? undefined : { color: color as string }}>{val}</p>
-                <p className="text-[11px] text-neutral-500 mt-1 dark:text-[#4a5252]">{sub}</p>
+                <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-2 dark:text-[#7c8787]">{label}</p>
+                <p className={`text-[20px] sm:text-[26px] font-bold leading-none ${color === 'neutral' ? 'text-neutral-900 dark:text-[#d4d8d8]' : color}`}>{val}</p>
+                <p className="text-[11px] text-neutral-500 mt-1 dark:text-[#7c8787]">{sub}</p>
               </div>
             ))}
           </div>
@@ -349,7 +349,7 @@ export default function AdminPage() {
           {tab === 'bookings' && (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-[#4a5252]">All Coaching Bookings</span>
+                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#7c8787]">All Coaching Bookings</span>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input value={bookingSearch} onChange={e => setBookingSearch(e.target.value)} placeholder="Search…"
                     className="bg-white border border-neutral-300 text-neutral-900 dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8] px-3 py-1.5 rounded-lg text-[12px] outline-none focus:border-green-500 w-full sm:w-48" />
@@ -366,20 +366,20 @@ export default function AdminPage() {
                     <thead>
                       <tr className="border-b border-neutral-200 dark:border-[#1a1f1f]">
                         {['Name / Email','Service','Event','Days','Booked','Amount','Status',''].map(h => (
-                          <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#4a5252]">{h}</th>
+                          <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#7c8787]">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredBookings.length === 0 ? (
-                        <tr><td colSpan={8} className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#4a5252]">No bookings found</td></tr>
+                        <tr><td colSpan={8} className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#7c8787]">No bookings found</td></tr>
                       ) : filteredBookings.map(b => (
                         <tr key={b.id} className="border-b border-neutral-200 hover:bg-neutral-200/60 cursor-pointer dark:border-[#1a1f1f] dark:hover:bg-white/[0.018]" onClick={() => setDetail(b)}>
-                          <td className="px-4 py-3"><p className="font-semibold text-neutral-900 text-[13px] dark:text-white">{b.name}</p><p className="font-mono text-[11px] text-neutral-500 dark:text-[#4a5252]">{b.email}</p></td>
+                          <td className="px-4 py-3"><p className="font-semibold text-neutral-900 text-[13px] dark:text-white">{b.name}</p><p className="font-mono text-[11px] text-neutral-500 dark:text-[#7c8787]">{b.email}</p></td>
                           <td className="px-4 py-3 text-[13px] text-neutral-800 dark:text-[#d4d8d8]">
                             {b.service}
                             {(sessionsTotal(b.service) > 1 || b.meet_link) && (
-                              <p className="font-mono text-[10px] text-neutral-500 dark:text-[#4a5252] mt-0.5">
+                              <p className="font-mono text-[10px] text-neutral-500 dark:text-[#7c8787] mt-0.5">
                                 {sessionsTotal(b.service) > 1 && `${b.sessions_used ?? 0}/${sessionsTotal(b.service)} sessions`}
                                 {sessionsTotal(b.service) > 1 && b.meet_link && ' · '}
                                 {b.meet_link && 'Meet link ✓'}
@@ -387,7 +387,7 @@ export default function AdminPage() {
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{b.wca_event || '—'}</td>
-                          <td className="px-4 py-3 text-[11px] text-neutral-500 dark:text-[#4a5252]">{b.available_days?.join(', ') || '—'}</td>
+                          <td className="px-4 py-3 text-[11px] text-neutral-500 dark:text-[#7c8787]">{b.available_days?.join(', ') || '—'}</td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{new Date(b.booked_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'})}</td>
                           <td className="px-4 py-3 font-mono text-green-600 dark:text-green-400">{b.amount_thb ? '฿'+b.amount_thb : '—'}</td>
                           <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
@@ -398,7 +398,7 @@ export default function AdminPage() {
                           </td>
                           <td className="px-4 py-3">
                             <button onClick={e => { e.stopPropagation(); setDetail(b) }}
-                              className="px-2 py-1 border border-neutral-300 rounded-md text-[10px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#4a5252] dark:hover:text-[#d4d8d8]">Detail</button>
+                              className="px-2 py-1 border border-neutral-300 rounded-md text-[10px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#7c8787] dark:hover:text-[#d4d8d8]">Detail</button>
                           </td>
                         </tr>
                       ))}
@@ -417,7 +417,7 @@ export default function AdminPage() {
                   <thead>
                     <tr className="border-b border-neutral-200 dark:border-[#1a1f1f]">
                       {['Email','Name','Joined','Bookings','Courses',''].map(h => (
-                        <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#4a5252]">{h}</th>
+                        <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#7c8787]">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -431,7 +431,7 @@ export default function AdminPage() {
                         <td className="px-4 py-3 font-mono text-green-600 dark:text-green-400">{u.courses}</td>
                         <td className="px-4 py-3">
                           <button onClick={() => { setGrantEmail(u.email); setGrantOpen(true); setTab('courses') }}
-                            className="px-2 py-1 border border-neutral-300 rounded-md text-[10px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#4a5252] dark:hover:text-[#d4d8d8]">Grant Course</button>
+                            className="px-2 py-1 border border-neutral-300 rounded-md text-[10px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#7c8787] dark:hover:text-[#d4d8d8]">Grant Course</button>
                         </td>
                       </tr>
                     ))}
@@ -445,7 +445,7 @@ export default function AdminPage() {
           {tab === 'courses' && (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#4a5252]">Course Purchases</span>
+                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#7c8787]">Course Purchases</span>
                 <button onClick={() => setGrantOpen(true)}
                   className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-green-400/12 border border-green-400/30 text-green-700 dark:text-green-400 rounded-lg text-[12px] font-semibold w-full sm:w-auto">
                   + Grant Course
@@ -457,14 +457,14 @@ export default function AdminPage() {
                     <thead>
                       <tr className="border-b border-neutral-200 dark:border-[#1a1f1f]">
                         {['User','Course','Purchased','Amount',''].map(h => (
-                          <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#4a5252]">{h}</th>
+                          <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#7c8787]">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {purchases.map(p => (
                         <tr key={p.id} className="border-b border-neutral-200 hover:bg-neutral-200/60 dark:border-[#1a1f1f] dark:hover:bg-white/[0.018]">
-                          <td className="px-4 py-3"><p className="font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{p.email}</p><p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">{p.userName}</p></td>
+                          <td className="px-4 py-3"><p className="font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{p.email}</p><p className="text-[11px] text-neutral-500 dark:text-[#7c8787]">{p.userName}</p></td>
                           <td className="px-4 py-3 font-mono text-[12px] text-green-600 dark:text-green-400">{p.course_slug}</td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{new Date(p.purchased_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'})}</td>
                           <td className="px-4 py-3 font-mono text-green-600 dark:text-green-400">{p.amount_thb ? '฿'+p.amount_thb : '—'}</td>
@@ -484,7 +484,7 @@ export default function AdminPage() {
           {tab === 'progress' && (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#4a5252]">3x3 Beginner Course · Student Progress</span>
+                <span className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#7c8787]">3x3 Beginner Course · Student Progress</span>
                 <input value={progressSearch} onChange={e => setProgressSearch(e.target.value)} placeholder="Search…"
                   className="bg-white border border-neutral-300 text-neutral-900 dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8] px-3 py-1.5 rounded-lg text-[12px] outline-none focus:border-green-500 w-full sm:w-48" />
               </div>
@@ -501,9 +501,9 @@ export default function AdminPage() {
                       ['Active', progressActiveWeek, 'last 7 days'],
                     ] as [string, number, string][]).map(([label, val, sub]) => (
                       <div key={label} className="bg-white border border-neutral-200 rounded-[10px] px-4 py-3 dark:bg-[#080909] dark:border-[#1a1f1f]">
-                        <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#4a5252]">{label}</p>
+                        <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 dark:text-[#7c8787]">{label}</p>
                         <p className="text-[20px] font-bold text-neutral-900 dark:text-[#d4d8d8] leading-tight">{val}</p>
-                        <p className="text-[10px] text-neutral-500 dark:text-[#4a5252]">{sub}</p>
+                        <p className="text-[10px] text-neutral-500 dark:text-[#7c8787]">{sub}</p>
                       </div>
                     ))}
                   </div>
@@ -514,19 +514,19 @@ export default function AdminPage() {
                         <thead>
                           <tr className="border-b border-neutral-200 dark:border-[#1a1f1f]">
                             {['Student','Progress','Lessons','Furthest lesson','Last active'].map(h => (
-                              <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#4a5252]">{h}</th>
+                              <th key={h} className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 px-4 py-3 text-left dark:text-[#7c8787]">{h}</th>
                             ))}
                           </tr>
                         </thead>
                         <tbody>
                           {filteredProgress.length === 0 ? (
-                            <tr><td colSpan={5} className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#4a5252]">No students found</td></tr>
+                            <tr><td colSpan={5} className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#7c8787]">No students found</td></tr>
                           ) : filteredProgress.map(v => {
                             const pct = Math.round(v.done.length / COURSE_LESSONS.length * 100)
                             const finished = v.done.length === COURSE_LESSONS.length
                             return (
                               <tr key={v.user_id} className="border-b border-neutral-200 hover:bg-neutral-200/60 dark:border-[#1a1f1f] dark:hover:bg-white/[0.018]">
-                                <td className="px-4 py-3"><p className="font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{v.email}</p><p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">{v.name}</p></td>
+                                <td className="px-4 py-3"><p className="font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{v.email}</p><p className="text-[11px] text-neutral-500 dark:text-[#7c8787]">{v.name}</p></td>
                                 <td className="px-4 py-3 w-44">
                                   <div className="flex items-center gap-2">
                                     <div className="flex-1 h-1.5 rounded-full bg-neutral-200 dark:bg-[#242b2b] overflow-hidden">
@@ -544,10 +544,10 @@ export default function AdminPage() {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 text-[12px] text-neutral-800 dark:text-[#d4d8d8]">
-                                  {v.furthest === null ? <span className="text-neutral-500 dark:text-[#4a5252]">—</span> : COURSE_LESSONS[v.furthest].title.en}
+                                  {v.furthest === null ? <span className="text-neutral-500 dark:text-[#7c8787]">—</span> : COURSE_LESSONS[v.furthest].title.en}
                                 </td>
                                 <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">
-                                  {v.lastSeen ? timeAgo(v.lastSeen) : <span className="text-neutral-500 dark:text-[#4a5252]">not opened yet</span>}
+                                  {v.lastSeen ? timeAgo(v.lastSeen) : <span className="text-neutral-500 dark:text-[#7c8787]">not opened yet</span>}
                                 </td>
                               </tr>
                             )
@@ -556,7 +556,7 @@ export default function AdminPage() {
                       </table>
                     </div>
                   </div>
-                  <p className="mt-3 text-[11px] text-neutral-500 dark:text-[#4a5252]">
+                  <p className="mt-3 text-[11px] text-neutral-500 dark:text-[#7c8787]">
                     Progress saved before this tab existed stays in each student&apos;s browser until they next open the course.
                   </p>
                 </>
@@ -573,16 +573,16 @@ export default function AdminPage() {
             <div className="flex justify-between items-start mb-5">
               <div className="min-w-0">
                 <p className="text-[15px] font-bold text-neutral-900 dark:text-white truncate">{detail.name}</p>
-                <p className="font-mono text-[11px] text-neutral-500 dark:text-[#4a5252] truncate">{detail.email}</p>
+                <p className="font-mono text-[11px] text-neutral-500 dark:text-[#7c8787] truncate">{detail.email}</p>
               </div>
-              <button onClick={() => setDetail(null)} className="shrink-0 ml-3 text-neutral-500 hover:text-neutral-900 dark:text-[#4a5252] dark:hover:text-[#d4d8d8] text-lg">✕</button>
+              <button onClick={() => setDetail(null)} className="shrink-0 ml-3 text-neutral-500 hover:text-neutral-900 dark:text-[#7c8787] dark:hover:text-[#d4d8d8] text-lg">✕</button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[12px] mb-5">
               {[['Service', detail.service],['WCA Event', detail.wca_event||'—'],['Days', detail.available_days?.join(', ')||'—'],['Pref. Time', detail.preferred_time||'—'],['Alt. Time', detail.secondary_time||'—'],['Amount', detail.amount_thb ? '฿'+detail.amount_thb : '—'],['Goal', detail.goal||'—'],['Booked', new Date(detail.booked_at).toLocaleString('en-GB')]].map(([k,v]) => (
-                <div key={k} className="min-w-0"><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">{k}</p><p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{v}</p></div>
+                <div key={k} className="min-w-0"><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#7c8787]">{k}</p><p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{v}</p></div>
               ))}
               {detail.video_link && (
-                <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#4a5252]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
+                <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#7c8787]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
               )}
             </div>
             <SessionEditor
@@ -602,13 +602,13 @@ export default function AdminPage() {
             )}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#4a5252]">Status</span>
+                <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#7c8787]">Status</span>
                 <select value={detail.status} onChange={e => updateStatus(detail.id, e.target.value)}
                   className="bg-white border border-neutral-300 text-neutral-900 font-mono text-[10px] px-2 py-1 rounded-md dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8]">
                   {STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}
                 </select>
               </div>
-              <button onClick={() => setDetail(null)} className="px-3 py-1.5 border border-neutral-300 rounded-lg text-[12px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#4a5252] dark:hover:text-[#d4d8d8] w-full sm:w-auto">Close</button>
+              <button onClick={() => setDetail(null)} className="px-3 py-1.5 border border-neutral-300 rounded-lg text-[12px] text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#7c8787] dark:hover:text-[#d4d8d8] w-full sm:w-auto">Close</button>
             </div>
           </div>
         </div>
@@ -619,21 +619,21 @@ export default function AdminPage() {
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setGrantOpen(false)}>
           <div className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-7 w-full max-w-md max-h-[90vh] overflow-y-auto dark:bg-[#0e1010] dark:border-[#242b2b]" onClick={e => e.stopPropagation()}>
             <p className="text-[15px] font-bold text-neutral-900 dark:text-white mb-1">Grant Course Access</p>
-            <p className="text-[12px] text-neutral-500 dark:text-[#4a5252] mb-5">Find user by email, then assign a course slug.</p>
+            <p className="text-[12px] text-neutral-500 dark:text-[#7c8787] mb-5">Find user by email, then assign a course slug.</p>
             {([
               { label: 'User Email',            val: grantEmail,  setter: setGrantEmail,  placeholder: 'student@email.com', type: 'email'  },
               { label: 'Course Slug',            val: grantSlug,   setter: setGrantSlug,   placeholder: '3x3-beginner',      type: 'text'   },
               { label: 'Amount (฿) — optional', val: grantAmount, setter: setGrantAmount, placeholder: '200',               type: 'number' },
             ] as { label: string; val: string; setter: (v: string) => void; placeholder: string; type: string }[]).map(({ label, val, setter, placeholder, type }) => (
               <div key={label} className="mb-4">
-                <label className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#4a5252]">{label}</label>
+                <label className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#7c8787]">{label}</label>
                 <input type={type} value={val} onChange={e => setter(e.target.value)} placeholder={placeholder}
                   className="bg-white border border-neutral-300 text-neutral-900 px-3 py-2 rounded-lg text-[13px] outline-none focus:border-green-500 w-full dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8]" />
               </div>
             ))}
             {grantError && <p className="text-red-600 font-mono text-[11px] mb-3 dark:text-red-400">{grantError}</p>}
             <div className="flex flex-col sm:flex-row gap-2 justify-end">
-              <button onClick={() => setGrantOpen(false)} className="px-3 py-1.5 border border-neutral-300 text-neutral-500 hover:text-neutral-900 rounded-lg text-[12px] dark:border-[#242b2b] dark:text-[#4a5252] dark:hover:text-[#d4d8d8]">Cancel</button>
+              <button onClick={() => setGrantOpen(false)} className="px-3 py-1.5 border border-neutral-300 text-neutral-500 hover:text-neutral-900 rounded-lg text-[12px] dark:border-[#242b2b] dark:text-[#7c8787] dark:hover:text-[#d4d8d8]">Cancel</button>
               <button onClick={grantCourse} className="px-4 py-1.5 bg-green-100 border border-green-300 text-green-700 rounded-lg text-[12px] font-semibold dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400">Grant Access</button>
             </div>
           </div>
@@ -694,7 +694,7 @@ function SessionEditor({ booking, onSave, calendarError }: {
   }
 
   const inputCls = 'bg-white border border-neutral-300 text-neutral-900 px-3 py-2 rounded-lg text-[13px] outline-none focus:border-green-500 w-full dark:bg-[#080909] dark:border-[#242b2b] dark:text-[#d4d8d8]'
-  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#4a5252]'
+  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#7c8787]'
   const btnCls = 'w-8 h-8 border border-neutral-300 rounded-lg text-[14px] font-bold text-neutral-700 hover:text-neutral-900 disabled:opacity-40 dark:border-[#242b2b] dark:text-[#d4d8d8] dark:hover:text-white'
 
   return (
@@ -721,7 +721,7 @@ function SessionEditor({ booking, onSave, calendarError }: {
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">Shown on the student&apos;s dashboard while the booking is confirmed or ongoing. Confirming a booking creates the Google Calendar event and Meet link.</p>
+            <p className="text-[11px] text-neutral-500 dark:text-[#7c8787]">Shown on the student&apos;s dashboard while the booking is confirmed or ongoing. Confirming a booking creates the Google Calendar event and Meet link.</p>
             <button onClick={save} disabled={!dirty || saving}
               className="shrink-0 px-4 py-1.5 bg-green-100 border border-green-300 text-green-700 rounded-lg text-[12px] font-semibold disabled:opacity-40 dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400">
               {saving ? 'Saving…' : 'Save'}
@@ -737,7 +737,7 @@ function SessionEditor({ booking, onSave, calendarError }: {
             <span className="font-mono text-[15px] font-bold text-neutral-900 dark:text-white min-w-[3ch] text-center">{used}/{total}</span>
             <button onClick={() => step(1)} disabled={saving || used >= total} className={btnCls} aria-label="One more session done">+</button>
           </div>
-          <p className="text-[11px] text-neutral-500 dark:text-[#4a5252] mt-1.5">Status follows the counter: some done → ongoing, all done → completed.</p>
+          <p className="text-[11px] text-neutral-500 dark:text-[#7c8787] mt-1.5">Status follows the counter: some done → ongoing, all done → completed.</p>
         </div>
       )}
     </div>
@@ -803,7 +803,7 @@ function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
     else showToast(msg)
   }
 
-  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#4a5252]'
+  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#7c8787]'
 
   return (
     <div className="pt-4 mb-5 border-t border-neutral-200 dark:border-[#1a1f1f] space-y-2">
@@ -811,11 +811,11 @@ function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
       {loadError ? (
         <p className="text-red-600 font-mono text-[11px] dark:text-red-400">Couldn&apos;t load the held weeks: {loadError}</p>
       ) : !info ? (
-        <p className="text-[12px] text-neutral-500 dark:text-[#4a5252]">Loading…</p>
+        <p className="text-[12px] text-neutral-500 dark:text-[#7c8787]">Loading…</p>
       ) : (
         <>
           {info.upcoming.length === 0 ? (
-            <p className="text-[12px] text-neutral-500 dark:text-[#4a5252]">None</p>
+            <p className="text-[12px] text-neutral-500 dark:text-[#7c8787]">None</p>
           ) : (
             <ul className="text-[12px] text-neutral-800 dark:text-[#d4d8d8] space-y-0.5">
               {info.upcoming.map(t => <li key={t}>{fmtSessionTime(t, 'en')}</li>)}
@@ -832,12 +832,12 @@ function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
           )}
           {open && info.toAdd > 0 && (
             info.upcoming.length === 0 ? (
-              <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">
+              <p className="text-[11px] text-neutral-500 dark:text-[#7c8787]">
                 {info.toAdd} week{info.toAdd === 1 ? '' : 's'} still to hold. Set the next session time above first.
               </p>
             ) : (
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] text-neutral-500 dark:text-[#4a5252]">
+                <p className="text-[11px] text-neutral-500 dark:text-[#7c8787]">
                   {info.toAdd} week{info.toAdd === 1 ? '' : 's'} still to hold (4 − sessions done − weeks held), at the same day and time as the last one.
                   {invites ? ' The student gets a Calendar invite email for each new week.' : ' Invites go out when you confirm.'}
                 </p>

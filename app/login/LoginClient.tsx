@@ -166,7 +166,7 @@ export default function LoginClient() {
           {/* Divider */}
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-px bg-neutral-200 dark:bg-neutral-800" />
-            <span className="text-xs text-neutral-600">or continue with</span>
+            <span className="text-xs text-neutral-600 dark:text-neutral-400">or continue with</span>
             <div className="flex-1 h-px bg-neutral-200 dark:bg-neutral-800" />
           </div>
 
@@ -183,7 +183,7 @@ export default function LoginClient() {
           </button>
         </div>
 
-        <p className="text-center text-xs text-neutral-500 dark:text-neutral-600 mt-6">
+        <p className="text-center text-xs text-neutral-500 dark:text-neutral-400 mt-6">
           © 2026 NTP Cuber — Your account data is secure and private.
         </p>
       </div>

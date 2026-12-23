@@ -51,7 +51,7 @@ function AlgLine({ text, textClass, center, nowrap }: AlgLineProps) {
     <div className={`flex items-center gap-3 ${center ? 'justify-center' : ''} ${nowrap ? '' : 'flex-wrap'}`}>
       <p className={`font-mono leading-relaxed ${nowrap ? 'whitespace-nowrap' : ''} ${textClass}`}>
         {setup && (
-          <span title={label.setup} className="text-neutral-400 dark:text-neutral-500 mr-1.5">
+          <span title={label.setup} className="text-neutral-500 dark:text-neutral-400 mr-1.5">
             {setup}
           </span>
         )}

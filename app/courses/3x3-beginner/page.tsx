@@ -198,7 +198,7 @@ export default function BeginnerCoursePage() {
 
       <header className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/courses" className="text-sm font-medium text-blue-600 hover:underline">{c.back}</Link>
+          <Link href="/courses" className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">{c.back}</Link>
           <div className="flex items-center gap-3">
             <span className="text-sm font-bold">{progressPercentage}% {c.done}</span>
             <div
@@ -276,7 +276,7 @@ export default function BeginnerCoursePage() {
                 type="button"
                 onClick={() => goToLesson(idx)}
                 aria-current={currentIndex === idx ? "true" : undefined}
-                className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${currentIndex === idx ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600" : "hover:bg-neutral-100 dark:hover:bg-neutral-800"}`}
+                className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${currentIndex === idx ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300" : "hover:bg-neutral-100 dark:hover:bg-neutral-800"}`}
               >
                 {done
                   ? <CheckCircle className="text-green-500 shrink-0" size={18} aria-label={c.completed} />
