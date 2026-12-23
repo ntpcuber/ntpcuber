@@ -7,7 +7,7 @@ import { supabase, getUser } from '@/lib/supabase'
 import { BEGINNER_COURSE_SLUG, COURSE_LESSONS } from '@/lib/beginnerCourse'
 import type { CourseProgressRow } from '@/lib/courseProgress'
 import {
-  BOOKING_STATUSES as STATUSES, MEET_LINK_RE, fmtSessionTime, fromBangkokInput, isLiveService, sessionsTotal,
+  BOOKING_STATUSES as STATUSES, PAID_STATUSES, MEET_LINK_RE, fmtSessionTime, fromBangkokInput, isLiveService, sessionsTotal,
   toBangkokInput,
 } from '@/lib/coaching/status'
 
@@ -245,7 +245,11 @@ export default function AdminPage() {
 
   const statTotal = bookings.length
   const statPending = bookings.filter(b => b.status === 'pending').length
-  const statRevenue = bookings.reduce((s, b) => s + (b.amount_thb || 0), 0)
+  // Money from bookings whose payment was checked (confirmed, ongoing or completed).
+  // Cancelled bookings and pending ones (receipt not checked yet) don't count.
+  const statRevenue = bookings
+    .filter(b => (PAID_STATUSES as readonly string[]).includes(b.status))
+    .reduce((s, b) => s + (b.amount_thb || 0), 0)
 
   if (!ready) return (
     <div className="flex items-center justify-center h-screen bg-white text-neutral-900 dark:bg-[#080909] dark:text-[#d4d8d8]">
@@ -336,7 +340,7 @@ export default function AdminPage() {
         <div className="flex-1 overflow-y-auto p-4 sm:p-7">
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-7">
-            {[['Total Bookings', statTotal, 'all time', 'neutral'],['Pending', statPending, 'needs action', 'text-amber-700 dark:text-amber-500'],['Users', users.length, 'registered', 'neutral'],['Revenue', statRevenue ? '฿'+statRevenue.toLocaleString() : '฿0', '฿ total', 'text-green-700 dark:text-green-500']].map(([label, val, sub, color]) => (
+            {[['Total Bookings', statTotal, 'all time', 'neutral'],['Pending', statPending, 'needs action', 'text-amber-700 dark:text-amber-500'],['Users', users.length, 'registered', 'neutral'],['Revenue', statRevenue ? '฿'+statRevenue.toLocaleString() : '฿0', 'confirmed bookings', 'text-green-700 dark:text-green-500']].map(([label, val, sub, color]) => (
               <div key={label as string} className="bg-neutral-100 border border-neutral-200 rounded-[10px] p-4 sm:p-5 dark:bg-[#0e1010] dark:border-[#1a1f1f]">
                 <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-2 dark:text-[#7c8787]">{label}</p>
                 <p className={`text-[20px] sm:text-[26px] font-bold leading-none ${color === 'neutral' ? 'text-neutral-900 dark:text-[#d4d8d8]' : color}`}>{val}</p>
