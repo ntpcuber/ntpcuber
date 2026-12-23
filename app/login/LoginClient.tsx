@@ -80,24 +80,27 @@ export default function LoginClient() {
     else setSuccess('Password reset email sent — check your inbox.')
   }
 
-  const inputCls = "w-full bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 focus:border-indigo-500 outline-none px-4 py-3 rounded-xl text-sm text-neutral-900 dark:text-white placeholder-neutral-500 transition"
+  const inputCls = "w-full bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 focus:border-indigo-500 outline-none px-4 py-3 rounded-xl text-base sm:text-sm text-neutral-900 dark:text-white placeholder-neutral-500 transition"
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-16 relative overflow-x-hidden">
-      <div className="absolute top-[-8rem] left-[-6rem] w-[28rem] h-[28rem] bg-indigo-600/20 rounded-full blur-[100px] -z-10" />
-      <div className="absolute bottom-[-6rem] right-[-6rem] w-[24rem] h-[24rem] bg-purple-600/15 rounded-full blur-[100px] -z-10" />
+    <div className="min-h-screen flex items-center justify-center px-4 py-8 sm:py-16 relative">
+      {/* Background glows, clipped in their own layer so the page has one scrollbar */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute top-[-8rem] left-[-6rem] w-[28rem] h-[28rem] bg-indigo-600/20 rounded-full blur-[100px]" />
+        <div className="absolute bottom-[-6rem] right-[-6rem] w-[24rem] h-[24rem] bg-purple-600/15 rounded-full blur-[100px]" />
+      </div>
 
       <div className="w-full max-w-md">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition mb-8">
+        <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition mb-5 sm:mb-8">
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/>
           </svg>
           Back to Home
         </Link>
 
-        <div className="bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-8 backdrop-blur-sm">
+        <div className="bg-white dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 backdrop-blur-sm">
           {/* Brand */}
-          <div className="flex items-center gap-3 mb-8">
+          <div className="flex items-center gap-3 mb-6 sm:mb-8">
             <div className="w-9 h-9 bg-indigo-600/15 border border-indigo-500/30 rounded-xl flex items-center justify-center">
               <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>
@@ -107,7 +110,7 @@ export default function LoginClient() {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-6 mb-8 border-b border-neutral-200 dark:border-neutral-800">
+          <div className="flex gap-6 mb-6 sm:mb-8 border-b border-neutral-200 dark:border-neutral-800">
             {(['login', 'signup'] as const).map(t => (
               <button key={t} onClick={() => { setTab(t); setError(''); setSuccess('') }}
                 className={`pb-3 text-sm font-bold relative ${tab === t ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}>
