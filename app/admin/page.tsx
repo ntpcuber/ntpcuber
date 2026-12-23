@@ -32,6 +32,11 @@ type Tab = 'bookings' | 'users' | 'courses' | 'progress'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Bookings made from the test account, under the name "TestUser" (any capitals, spaces ignored). */
+function isTestBooking(b: { name?: string | null }): boolean {
+  return (b.name ?? '').replace(/\s+/g, '').toLowerCase() === 'testuser'
+}
+
 /** "today", "3 days ago", or a date for anything older than a month. */
 function timeAgo(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS)
@@ -246,9 +251,10 @@ export default function AdminPage() {
   const statTotal = bookings.length
   const statPending = bookings.filter(b => b.status === 'pending').length
   // Money from bookings whose payment was checked (confirmed, ongoing or completed).
-  // Cancelled bookings and pending ones (receipt not checked yet) don't count.
+  // Cancelled bookings and pending ones (receipt not checked yet) don't count, and
+  // neither do bookings from the test account (booked under the name "TestUser").
   const statRevenue = bookings
-    .filter(b => (PAID_STATUSES as readonly string[]).includes(b.status))
+    .filter(b => (PAID_STATUSES as readonly string[]).includes(b.status) && !isTestBooking(b))
     .reduce((s, b) => s + (b.amount_thb || 0), 0)
 
   if (!ready) return (
