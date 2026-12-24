@@ -10,13 +10,12 @@ import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
 import SlotPicker, { fmtSlotRange, fmtSlotWeeks } from '@/components/SlotPicker'
+import EventPicker from '@/components/EventPicker'
 import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
 import { PAID_STATUSES } from '@/lib/coaching/status'
 import { sessionWeeks } from '@/lib/coaching/availability'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
-
-const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
 
 const TABS = [
   { id: 'critique', label: 'tabCritique' },
@@ -78,7 +77,7 @@ const translations: Record<string, {
   tabCritique: string; tabLive: string; tabPack: string
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
-  errSave: string; errFileTooLarge: string; errPickSlot: string; errSlotTaken: string
+  errSave: string; errFileTooLarge: string; errPickSlot: string; errPickEvent: string; errSlotTaken: string
   slotChosen: string; receiptAttached: string
   stepService: string; stepDetails: string; stepPayment: string; btnBack: string; btnNext: string
   howTitle: string; howSteps: { title: string; desc: string }[]
@@ -145,6 +144,7 @@ const translations: Record<string, {
     errSave: "Something went wrong and your booking wasn't saved. Please try again, or message me on Facebook.",
     errFileTooLarge: 'File is too large! Please upload an image smaller than 2MB.',
     errPickSlot: 'Please choose a date and start time.',
+    errPickEvent: 'Please choose the event you want coaching for.',
     errSlotTaken: 'Sorry, someone just booked that time. Please choose another one. Your receipt is kept.',
     slotChosen: 'Your session',
     receiptAttached: 'Receipt attached:',
@@ -292,6 +292,7 @@ const translations: Record<string, {
     errSave: 'เกิดข้อผิดพลาด การจองของคุณยังไม่ถูกบันทึก กรุณาลองใหม่อีกครั้ง หรือทักมาทางเพจ Facebook',
     errFileTooLarge: 'ไฟล์มีขนาดใหญ่เกินไป! กรุณาแนบรูปภาพที่มีขนาดไม่เกิน 2MB',
     errPickSlot: 'กรุณาเลือกวันและเวลาเริ่มเรียน',
+    errPickEvent: 'กรุณาเลือกประเภทที่ต้องการให้โค้ช',
     errSlotTaken: 'ขออภัย เวลานี้เพิ่งถูกจองไป กรุณาเลือกเวลาอื่น (สลิปที่แนบไว้ยังอยู่)',
     slotChosen: 'เวลาเรียนของคุณ',
     receiptAttached: 'แนบสลิปแล้ว:',
@@ -524,6 +525,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const [activeTab, setActiveTab] = useState<'critique' | 'live' | 'pack'>('live')
   const [submitted, setSubmitted] = useState(false)
   const [slotError, setSlotError] = useState(false)
+  const [eventError, setEventError] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'error' | 'success' } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -608,6 +610,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
 
     const MAX_SIZE = 2 * 1024 * 1024
     if (receiptFile && receiptFile.size > MAX_SIZE) { showToast(trans.errFileTooLarge); return }
+    if (!isCritique && !wcaEvent)                   { showToast(trans.errPickEvent); goToStep(2); return }
     if (!isCritique && !slotStart)                  { showToast(trans.errPickSlot); goToStep(2); return }
     if (!selectedCode || selectedAmount === null) return
 
@@ -657,7 +660,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
 
       // Only now show success and reset
       setSubmitted(true)
-      setSlotError(false)
+      setSlotError(false); setEventError(false)
       setSelectedService(''); setVideoLink(''); setWcaEvent(''); setSlotStart('')
       setSlotsReload(n => n + 1); setGoal('')
       setPaymentConfirmed(false); setReceiptFile(null); setCachedReceipt('')
@@ -1080,6 +1083,12 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               e.preventDefault()
               if (currentStep === 1) { goToStep(2); return }
               if (currentStep === 2) {
+                if (!wcaEvent) {
+                  setEventError(true)
+                  showToast(trans.errPickEvent)
+                  document.getElementById('event-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  return
+                }
                 if (!slotStart) {
                   setSlotError(true)
                   showToast(trans.errPickSlot)
@@ -1105,7 +1114,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
                     value={selectedService}
                     onChange={e => {
                       setSelectedService(e.target.value)
-                      setVideoLink(''); setWcaEvent(''); setSlotStart(''); setGoal('')
+                      setVideoLink(''); setWcaEvent(''); setEventError(false); setSlotStart(''); setGoal('')
                       setPaymentConfirmed(false)
                     }}
                     className={inputCls}
@@ -1152,13 +1161,15 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               {/* ── Step 2: Logistics (live sessions only) ── */}
               {currentStep === 2 && (
                 <div className="space-y-6">
-                  <div>
-                    <label className="block mb-2 text-neutral-600 dark:text-neutral-400">🏆 WCA Event</label>
-                    <select required value={wcaEvent} onChange={e => setWcaEvent(e.target.value)} className={inputCls}>
-                      <option value="">{lang === 'th' ? 'เลือกประเภท' : 'Select event'}</option>
-                      {WCA_EVENTS.map(ev => <option key={ev}>{ev}</option>)}
-                    </select>
-                  </div>
+                  <EventPicker
+                    value={wcaEvent}
+                    onChange={ev => { setWcaEvent(ev); setEventError(false) }}
+                    lang={lang === 'th' ? 'th' : 'en'}
+                    invalid={eventError}
+                  />
+                  {eventError && (
+                    <p className="-mt-3 text-sm text-red-500 dark:text-red-400">{trans.errPickEvent}</p>
+                  )}
 
                   {selectedCode && (
                     <SlotPicker

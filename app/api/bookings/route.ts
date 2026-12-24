@@ -12,8 +12,8 @@ import {
 import { isFreeSlot, toSlotIso, weeklyStarts } from '@/lib/coaching/slots'
 import { coachingRules, isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
 import { callAppsScript } from '@/lib/server/appsScript'
+import { isCoachingEvent } from '@/lib/coaching/events'
 
-const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_RECEIPT_BASE64 = 3_000_000 // ~2.2 MB of image data
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     if (!videoLink || !/^https?:\/\//i.test(videoLink)) return jsonError('A video link is required', 400)
   } else {
     wcaEvent = str(body.wcaEvent, 50)
-    if (!wcaEvent || !WCA_EVENTS.includes(wcaEvent)) return jsonError('Please choose a WCA event', 400)
+    if (!wcaEvent || !isCoachingEvent(wcaEvent)) return jsonError('Please choose a WCA event', 400)
 
     const slot = str(body.slotStart, 40)
     if (!slot || Number.isNaN(Date.parse(slot))) return jsonError('Please choose a session time', 400)
