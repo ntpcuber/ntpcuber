@@ -10,7 +10,7 @@ import {
   SERVICE_NAME_EN, acceptedAmounts, isCritique, isServiceCode, priceAt,
 } from '@/lib/coaching/pricing'
 import { isFreeSlot, toSlotIso, weeklyStarts } from '@/lib/coaching/slots'
-import { isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
+import { coachingRules, isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
 import { callAppsScript } from '@/lib/server/appsScript'
 
 const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
@@ -113,13 +113,17 @@ export async function POST(req: Request) {
   // ── Session time: must still be free ───────────────────────────────────────
   const input = slotStart ? slotInput(code, new Date(), now, []) : null
   if (slotStart && input) {
-    const { busy, missingTable, error } = await loadBusy(admin, new Date(), { weeks: input.weeks })
+    // Time off includes the coach's WCA competition days, as on the booking form.
+    const [rules, { busy, missingTable, error }] = await Promise.all([
+      coachingRules(),
+      loadBusy(admin, new Date(), { weeks: input.weeks }),
+    ])
     if (missingTable) return jsonError('setup_required', 503)
     if (error) {
       console.error('Loading sessions failed:', error)
       return jsonError('save_failed', 500)
     }
-    if (!isFreeSlot(slotStart, { ...input, busy })) {
+    if (!isFreeSlot(slotStart, { ...input, rules, busy })) {
       return NextResponse.json({ error: 'slot_taken' }, { status: 409 })
     }
   }

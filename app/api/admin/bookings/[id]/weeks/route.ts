@@ -10,10 +10,10 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin, jsonError, UUID_RE } from '@/lib/server/adminAuth'
 import { serviceCodeOf, sessionsTotal } from '@/lib/coaching/status'
-import { COACHING_RULES, sessionMinutes } from '@/lib/coaching/availability'
+import { sessionMinutes } from '@/lib/coaching/availability'
 import { promoUseBy } from '@/lib/coaching/pricing'
 import { WEEK_MS, planExtraWeeks, type SkipReason } from '@/lib/coaching/slots'
-import { isMissingTable, isOverlap, loadBusy } from '@/lib/server/sessions'
+import { coachingRules, isMissingTable, isOverlap, loadBusy } from '@/lib/server/sessions'
 import { syncCalendar } from '@/lib/server/calendarSync'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -100,15 +100,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Other students' sessions around the new weeks (the buffer is checked too).
   const after = held[held.length - 1]
-  const { busy, error: busyError } = await loadBusy(admin, now, {
-    until: new Date(after + (count + 1) * WEEK_MS),
-    excludeBookingId: id,
-  })
+  // Time off includes the coach's WCA competition days.
+  const [rules, { busy, error: busyError }] = await Promise.all([
+    coachingRules(),
+    loadBusy(admin, now, {
+      until: new Date(after + (count + 1) * WEEK_MS),
+      excludeBookingId: id,
+    }),
+  ])
   if (busyError) return jsonError(busyError, 500)
 
   const useBy = promoUseBy(booking.service, booking.amount_thb, booking.booked_at)
   const plan = planExtraWeeks({
-    after, count, durationMin: minutes, rules: COACHING_RULES, busy,
+    after, count, durationMin: minutes, rules, busy,
     mustEndBy: useBy ? Date.parse(useBy) : null,
   })
 

@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminClient, jsonError } from '@/lib/server/adminAuth'
 import { previewAllowed, resolvePricingDate } from '@/lib/server/pricingDate'
-import { freeSlots, loadBusy, slotInput } from '@/lib/server/sessions'
+import { coachingRules, freeSlots, loadBusy, slotInput } from '@/lib/server/sessions'
 import { isServiceCode } from '@/lib/coaching/pricing'
 
 export async function GET(req: Request) {
@@ -18,7 +18,11 @@ export async function GET(req: Request) {
   const base = slotInput(code, now, pricingNow, [])
   if (!base) return jsonError('This service has no time slot', 400)
 
-  const { busy, missingTable, error } = await loadBusy(getAdminClient(), now, { weeks: base.weeks })
+  // Competition days come from the WCA (cached), read while the sessions load.
+  const [rules, { busy, missingTable, error }] = await Promise.all([
+    coachingRules(),
+    loadBusy(getAdminClient(), now, { weeks: base.weeks }),
+  ])
   if (error) {
     console.error('Loading sessions failed:', error)
     return jsonError('load_failed', 500)
@@ -26,7 +30,7 @@ export async function GET(req: Request) {
   // Before the migration is applied, production must not offer times that could double-book.
   if (missingTable && !previewAllowed()) return jsonError('not_available', 503)
 
-  const input = { ...base, busy }
+  const input = { ...base, rules, busy }
   const { days, slots } = freeSlots(input)
   return NextResponse.json(
     { durationMin: input.durationMin, weeks: input.weeks ?? 1, days, slots, setupMissing: missingTable || undefined },
