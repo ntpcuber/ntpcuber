@@ -3,6 +3,7 @@
 // add days off, then deploy. (A later phase moves this into the admin page.)
 import type { SlotRules } from './slots'
 import type { ServiceCode } from './pricing'
+import type { TravelDays } from './competitions'
 
 export const COACHING_RULES: SlotRules = {
   // Bangkok time. A session must fit completely inside a window.
@@ -13,7 +14,8 @@ export const COACHING_RULES: SlotRules = {
     { weekday: 0, start: '16:00', end: '23:00' },   // Sunday
   ],
 
-  // Days off, exams, competitions. Students can't book anything that overlaps.
+  // Days off and exams. Students can't book anything that overlaps.
+  // WCA competitions you're accepted into are added automatically (see below).
   // Example: { start: '2026-12-31T00:00:00+07:00', end: '2027-01-02T00:00:00+07:00' },
   timeOff: [],
 
@@ -22,6 +24,15 @@ export const COACHING_RULES: SlotRules = {
   leadHours: 24,     // book at least 24 hours ahead
   horizonDays: 21,   // up to 3 weeks ahead
 }
+
+// Every day of each upcoming WCA competition this person is accepted into is
+// blocked (Bangkok time, midnight to midnight). Pending registrations don't
+// count. Set to null to stop reading competitions from the WCA.
+export const COACH_WCA_ID: string | null = '2011MAHT02'
+
+// Extra days to block before and after a competition outside Thailand, for
+// travel. 0 = only the competition days themselves.
+export const COMPETITION_TRAVEL_DAYS: TravelDays = { before: 0, after: 0 }
 
 /** Length of a live session in minutes; null for critiques (no calendar slot). */
 export function sessionMinutes(code: ServiceCode): number | null {

@@ -4,7 +4,8 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { COACHING_RULES, sessionMinutes, sessionWeeks } from '@/lib/coaching/availability'
 import { PROMO_USE_BY, getPricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
-import { freeSlots, WEEK_MS, type Busy, type FreeSlotsInput } from '@/lib/coaching/slots'
+import { freeSlots, WEEK_MS, type Busy, type FreeSlotsInput, type SlotRules } from '@/lib/coaching/slots'
+import { competitionDaysOff } from '@/lib/server/competitionDays'
 
 /** The table doesn't exist yet (migration not applied). */
 export function isMissingTable(err: { code?: string } | null | undefined): boolean {
@@ -47,16 +48,30 @@ export async function loadBusy(
 }
 
 /**
+ * The booking rules with the coach's WCA competition days added to the time
+ * off. Never throws: if the WCA can't be read, see lib/server/competitionDays.ts.
+ */
+export async function coachingRules(): Promise<SlotRules> {
+  const competitionDays = await competitionDaysOff()
+  if (competitionDays.length === 0) return COACHING_RULES
+  return { ...COACHING_RULES, timeOff: [...COACHING_RULES.timeOff, ...competitionDays] }
+}
+
+/**
  * Everything freeSlots needs for one service, except the busy list.
  * `now` is the real time (lead time, horizon); `pricingNow` decides whether
  * the price is a promo one, whose session must be used by PROMO_USE_BY.
+ * `rules` defaults to COACHING_RULES; pass coachingRules() to block
+ * competition days.
  */
-export function slotInput(code: ServiceCode, now: Date, pricingNow: Date, busy: Busy[]): FreeSlotsInput | null {
+export function slotInput(
+  code: ServiceCode, now: Date, pricingNow: Date, busy: Busy[], rules: SlotRules = COACHING_RULES,
+): FreeSlotsInput | null {
   const durationMin = sessionMinutes(code)
   if (durationMin === null) return null
   const promo = getPricingSnapshot(pricingNow).compareAt[code] !== undefined
   const mustEndBy = promo ? Date.parse(code === 'pack_4' ? PROMO_USE_BY.pack : PROMO_USE_BY.single) : null
-  return { now, durationMin, rules: COACHING_RULES, busy, mustEndBy, weeks: sessionWeeks(code) }
+  return { now, durationMin, rules, busy, mustEndBy, weeks: sessionWeeks(code) }
 }
 
 export { freeSlots }
