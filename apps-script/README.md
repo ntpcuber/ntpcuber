@@ -12,9 +12,15 @@ It handles four requests from the website (`lib/server/appsScript.ts`):
 | `confirm` | a live booking is set to Confirmed in admin | Calendar event + Meet link, student invited, "session confirmed" emails |
 | `reschedule` | a confirmed session's time changes | moves the event, "time changed" emails |
 | `cancel` | a booking is cancelled | deletes the event, "cancelled" emails |
+| `review` | a session is marked done in admin (the Sessions done counter goes up, or a booking is set to Completed) | "how was your session?" email with a one-time review link |
 
-The website only sends `confirm` / `reschedule` / `cancel` when
+The website only sends `confirm` / `reschedule` / `cancel` / `review` when
 `GOOGLE_SCRIPT_SECRET` is set in Vercel.
+
+`review` needs no new Script Property or trigger: the website makes the link
+and saves the review, and the script only sends the email. Until the new
+`Code.gs` is deployed, the script answers "unknown action: review"; the admin
+page shows that, and admin → Reviews → **Email link again** sends it later.
 
 ## Script Properties
 

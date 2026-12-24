@@ -7,7 +7,7 @@ import PageGlow from '@/components/PageGlow'
 import { FB_MESSENGER_URL } from '@/lib/contact'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 
-import testimonials from '@/lib/testimonials'
+import type { Testimonial } from '@/lib/testimonials'
 import TestimonialsStack from '@/components/TestimonialsStack'
 import { formatBaht, type PricingSnapshot } from '@/lib/coaching/pricing'
 
@@ -185,7 +185,10 @@ function CheckIcon({ color }: { color: string }) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-export default function HomeClient({ pricing }: { pricing: PricingSnapshot }) {
+export default function HomeClient({ pricing, testimonials }: {
+  pricing: PricingSnapshot
+  testimonials: Testimonial[]   // approved reviews (lib/server/reviews.ts)
+}) {
   const { lang } = useLang()
   const c = content[lang]
   const promoDates = pricing.labels[lang === 'th' ? 'th' : 'en']
@@ -276,7 +279,9 @@ export default function HomeClient({ pricing }: { pricing: PricingSnapshot }) {
         <div className="max-w-5xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {[
             ...c.stats,
-            { value: `${testimonials.length}★`, label: `${testimonials.length} ${c.reviewsLabel}` },
+            ...(testimonials.length > 0
+              ? [{ value: `${testimonials.length}★`, label: `${testimonials.length} ${c.reviewsLabel}` }]
+              : []),
           ].map((s, i) => (
             <div key={i}>
               <p className="text-3xl md:text-4xl font-extrabold text-indigo-600 dark:text-indigo-400">{s.value}</p>
@@ -453,6 +458,7 @@ export default function HomeClient({ pricing }: { pricing: PricingSnapshot }) {
       </section>
 
       {/* ── Testimonials ── */}
+      {testimonials.length > 0 && (
       <section id="testimonials" className="py-12 md:py-24 px-6">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-center text-neutral-900 dark:text-white mb-12">
@@ -461,6 +467,7 @@ export default function HomeClient({ pricing }: { pricing: PricingSnapshot }) {
           <TestimonialsStack testimonials={testimonials} lang={lang} />
         </div>
       </section>
+      )}
 
       {/* ── Coaching ── */}
       <section id="coaching" className="py-12 md:py-24 bg-neutral-100/80 dark:bg-neutral-900/50 border-y border-neutral-200 dark:border-neutral-800/50 relative overflow-hidden">
