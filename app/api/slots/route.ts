@@ -6,6 +6,7 @@ import { getAdminClient, jsonError } from '@/lib/server/adminAuth'
 import { previewAllowed, resolvePricingDate } from '@/lib/server/pricingDate'
 import { coachingRules, freeSlots, loadBusy, slotInput } from '@/lib/server/sessions'
 import { isServiceCode } from '@/lib/coaching/pricing'
+import { debugLog } from '@/lib/server/competitionDays'
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
   const input = { ...base, rules, busy }
   const { days, slots } = freeSlots(input)
   return NextResponse.json(
-    { durationMin: input.durationMin, weeks: input.weeks ?? 1, days, slots, setupMissing: missingTable || undefined },
+    { durationMin: input.durationMin, weeks: input.weeks ?? 1, days, slots, setupMissing: missingTable || undefined, _debugTimeOff: rules.timeOff, _debugWca: debugLog },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }

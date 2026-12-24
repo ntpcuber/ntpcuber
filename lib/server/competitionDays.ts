@@ -29,6 +29,8 @@ interface Saved { comps: Competition[]; at: number }
 let saved: Saved | null = null          // last list read successfully
 let lastFailureAt = 0
 let inFlight: Promise<void> | null = null
+// TEMP DEBUG (remove before merge)
+export const debugLog: string[] = []
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
@@ -51,10 +53,12 @@ async function readFromWca(wcaId: string): Promise<Competition[]> {
       const status = registrationStatus(
         await getJson(`${WCA_API}/competitions/${encodeURIComponent(c.id)}/wcif/public`), wcaId,
       )
+      debugLog.push(`${c.id}:${status}`)
       if (status === 'accepted') return c
       console.warn(`WCA: ${c.id} left out, registration is ${status ?? 'not listed'}`)
       return null
     } catch (err) {
+      debugLog.push(`${c.id}:check_failed`)
       console.error(`WCA: couldn't check the registration for ${c.id}, blocking its days anyway:`, err)
       return c
     }
@@ -67,6 +71,7 @@ async function refresh(wcaId: string): Promise<void> {
     saved = { comps: await readFromWca(wcaId), at: Date.now() }
   } catch (err) {
     lastFailureAt = Date.now()
+    debugLog.push(`user_failed:${String(err)}`)
     console.error(
       saved
         ? 'WCA: reading competitions failed, keeping the list from ' + new Date(saved.at).toISOString() + ':'
