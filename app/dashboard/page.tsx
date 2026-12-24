@@ -11,6 +11,7 @@ import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 import {
   ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
 } from '@/lib/coaching/status'
+import { sessionsDone } from '@/lib/reviews/rules'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
@@ -42,6 +43,9 @@ export default function DashboardPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [nameSaved, setNameSaved] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  // Sessions already reviewed, as "bookingId:sessionNumber". null = no review buttons
+  // (still loading, or reviews aren't set up yet).
+  const [reviewed, setReviewed] = useState<Set<string> | null>(null)
 
   useEffect(() => {
     getUser().then(async u => {
@@ -66,6 +70,13 @@ export default function DashboardPage() {
       setPurchases(p || [])
       setBookings(b || [])
       setLoading(false)
+
+      // Which done sessions already have a review (the table is server-only).
+      try {
+        const res = await fetch('/api/reviews/mine', { headers: { Authorization: `Bearer ${session.access_token}` } })
+        const json = await res.json() as { available?: boolean; reviewed?: string[] }
+        if (res.ok && json.available) setReviewed(new Set(json.reviewed ?? []))
+      } catch { /* no review buttons this time */ }
     })
   }, [])
 
@@ -271,6 +282,8 @@ export default function DashboardPage() {
                 const total = sessionsTotal(b.service)
                 const used = Math.min(b.sessions_used ?? 0, total)
                 const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
+                // Sessions done can be reviewed, one review each.
+                const done = reviewed ? sessionsDone(b.status, b.sessions_used, total) : 0
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -338,6 +351,25 @@ export default function DashboardPage() {
                           {lang === 'th' ? 'ลิงก์เข้าคลาสจะแสดงที่นี่เมื่อนัดเวลาแล้ว' : 'Your session link will appear here once it’s scheduled.'}
                         </p>
                       ))}
+                      {done > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {Array.from({ length: done }, (_, i) => i + 1).map(n => {
+                            const label = total > 1
+                              ? (lang === 'th' ? `ครั้งที่ ${n}` : `session ${n}`)
+                              : ''
+                            return reviewed?.has(`${b.id}:${n}`) ? (
+                              <span key={n} className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400 px-3 py-1.5 rounded-xl border border-green-500/30 bg-green-500/10">
+                                ✓ {lang === 'th' ? `รีวิวแล้ว${label ? ` ${label}` : ''}` : `Reviewed${label ? ` ${label}` : ''}`}
+                              </span>
+                            ) : (
+                              <Link key={n} href={`/review?booking=${b.id}&session=${n}`}
+                                className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl border border-amber-400/50 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200 dark:hover:bg-amber-400/20 transition">
+                                ★ {lang === 'th' ? `เขียนรีวิว${label ? ` ${label}` : ''}` : `Leave a review${label ? ` for ${label}` : ''}`}
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
                     {b.video_link && (
                       <a href={b.video_link} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 transition">Video ↗</a>

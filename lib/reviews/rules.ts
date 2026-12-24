@@ -1,0 +1,86 @@
+// lib/reviews/rules.ts
+// Session reviews: which sessions a student can review, how their name is
+// shown, and what a valid review looks like. Shared by the review API, the
+// admin booking route, the dashboard and the review form.
+// Pure, with no imports, so `npm test` can run it.
+
+export const REVIEW_STATUSES = ['requested', 'pending', 'approved', 'hidden'] as const
+export type ReviewStatus = typeof REVIEW_STATUSES[number]
+
+export function isReviewStatus(v: unknown): v is ReviewStatus {
+  return typeof v === 'string' && (REVIEW_STATUSES as readonly string[]).includes(v)
+}
+
+export const REVIEW_COMMENT_MIN = 10
+export const REVIEW_COMMENT_MAX = 1000
+
+/**
+ * How many of a booking's sessions are done, so can be reviewed.
+ * A completed booking has all of them done; a pending one (payment not
+ * checked yet) has none. Otherwise the admin's "sessions done" counter.
+ */
+export function sessionsDone(status: string, used: number | null | undefined, total: number): number {
+  if (status === 'completed') return total
+  if (status === 'pending') return 0
+  return Math.max(0, Math.min(total, Math.floor(used ?? 0)))
+}
+
+/**
+ * The session to ask a review for after an admin save, or null. One email per
+ * save, for the newest session done: ticking a pack from 2 to 3 asks about
+ * session 3; setting a 1-hour session to Completed asks about session 1.
+ */
+export function sessionToRequest(
+  before: { status: string; used: number | null | undefined },
+  after: { status: string; used: number | null | undefined },
+  total: number,
+): number | null {
+  if (after.status === 'cancelled') return null
+  const was = sessionsDone(before.status, before.used, total)
+  const now = sessionsDone(after.status, after.used, total)
+  return now > was ? now : null
+}
+
+/**
+ * The name shown with a published review: first name and the first letter of
+ * the last name, e.g. "Pornpat Wongsawat" → "Pornpat W.". One word stays as it is.
+ */
+export function displayName(fullName: string | null | undefined): string {
+  const words = (fullName ?? '').trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ''
+  const first = words[0].slice(0, 40)
+  if (words.length === 1) return first
+  // Thai vowels เ แ โ ใ ไ are written before their consonant: use the consonant.
+  const letters = [...words[words.length - 1]]
+  const last = letters.find(ch => !/[\u0E40-\u0E44]/.test(ch)) ?? letters[0]
+  return `${first} ${last.toUpperCase()}.`
+}
+
+export interface ReviewInput {
+  rating: number
+  comment: string
+  showName: boolean
+}
+
+export type ReviewInputError = 'rating' | 'comment_short' | 'comment_long' | 'show_name'
+
+/** Checks a submitted review. Returns the cleaned review, or what's wrong with it. */
+export function parseReviewInput(body: Record<string, unknown>): { ok: true; review: ReviewInput } | { ok: false; error: ReviewInputError } {
+  const rating = body.rating
+  if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'rating' }
+
+  const raw = typeof body.comment === 'string' ? body.comment : ''
+  // Keep line breaks, drop other control characters, and trim each end.
+  const comment = raw.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').replace(/\n{3,}/g, '\n\n').trim()
+  const length = [...comment].length
+  if (length < REVIEW_COMMENT_MIN) return { ok: false, error: 'comment_short' }
+  if (length > REVIEW_COMMENT_MAX) return { ok: false, error: 'comment_long' }
+
+  if (typeof body.showName !== 'boolean') return { ok: false, error: 'show_name' }
+  return { ok: true, review: { rating, comment, showName: body.showName } }
+}
+
+/** A one-time review code from a link: base64url, 32 characters (24 random bytes). */
+export function isReviewToken(v: unknown): v is string {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{32}$/.test(v)
+}

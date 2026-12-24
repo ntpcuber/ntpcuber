@@ -6,6 +6,7 @@
  *   confirm     create the Calendar event + Meet link, invite the student, "confirmed" emails
  *   reschedule  move the event, "time changed" emails
  *   cancel      delete the event, "cancelled" emails
+ *   review      "how was your session?" email with the review link
  * Requests without an action are treated as `booking` (the old website format).
  *
  * Settings live in Project Settings → Script Properties, never in this file
@@ -66,6 +67,7 @@ function doPost(e) {
       case 'confirm':    return reply(handleConfirm(data, config));
       case 'reschedule': return reply(handleReschedule(data, config));
       case 'cancel':     return reply(handleCancel(data, config));
+      case 'review':     return reply(handleReview(data, config));
       default:
         console.warn('Unknown action: ' + action);
         return reply({ result: 'error', error: 'unknown action: ' + action });
@@ -284,6 +286,39 @@ function handleCancel(data, config) {
   sendMail(data.email, '❌ Session Cancelled - NTP Cuber 🧊', bilingual(data.name, en, th));
   sendMail(config.adminEmail, '❌ Cancelled: ' + plain(data.name) + ' · ' + plain(data.whenEn),
     detailsList([['Student', data.name + ' <' + data.email + '>'], ['Service', data.service], ['Session', data.whenEn]]));
+
+  return { result: 'success' };
+}
+
+// ─── Review request ───────────────────────────────────────────────────────────
+
+/**
+ * Sent when a session is marked done in admin. The website makes the link
+ * (with a one-time code for that session) and saves the review; this only
+ * sends the email. No copy to you: new reviews wait in admin → Reviews.
+ */
+function handleReview(data, config) {
+  const url = String(data.reviewUrl || '');
+  if (!/^https:\/\/[^\s"'<>]+\/review\?t=[A-Za-z0-9_%-]+$/.test(url)) {
+    return { result: 'error', error: 'invalid review link' };
+  }
+  const total = Number(data.sessionsTotal) || 1;
+  const sessionEn = total > 1 ? ' (session ' + data.sessionNumber + ' of ' + total + ')' : '';
+  const sessionTh = total > 1 ? ' (ครั้งที่ ' + data.sessionNumber + ' จาก ' + total + ')' : '';
+
+  const en = '<p>Thank you for your <strong>' + esc(data.service) + '</strong>' + esc(sessionEn) + '!</p>' +
+    '<p>How was it? A star rating and a few lines would mean a lot. They help me coach better, ' +
+    'and help other cubers decide. It takes about a minute, and you can choose whether your name is shown.</p>' +
+    button(url, '⭐ Leave a review') +
+    '<p style="font-size:13px;color:#555">' + esc(url) + '<br>This link is just for you and works once. ' +
+    'You can also leave a review from your <a href="' + esc(config.siteUrl) + '/dashboard">dashboard</a>.</p>';
+  const th = '<p>ขอบคุณที่เรียน <strong>' + esc(data.service) + '</strong>' + esc(sessionTh) + '!</p>' +
+    '<p>คลาสเป็นอย่างไรบ้าง? ให้คะแนนและเขียนสั้น ๆ สักสองสามบรรทัดจะช่วยได้มาก ' +
+    'ช่วยให้การสอนดีขึ้น และช่วยให้นักคิวบ์คนอื่นตัดสินใจได้ ใช้เวลาประมาณหนึ่งนาที และเลือกได้ว่าจะแสดงชื่อหรือไม่</p>' +
+    button(url, '⭐ เขียนรีวิว') +
+    '<p style="font-size:13px;color:#555">ลิงก์นี้สำหรับคุณเท่านั้นและใช้ได้ครั้งเดียว ' +
+    'เขียนรีวิวจาก<a href="' + esc(config.siteUrl) + '/dashboard">แดชบอร์ด</a>ได้เช่นกัน</p>';
+  sendMail(data.email, '⭐ How was your session? - NTP Cuber 🧊', bilingual(data.name, en, th));
 
   return { result: 'success' };
 }

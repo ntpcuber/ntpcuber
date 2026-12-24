@@ -1,5 +1,10 @@
+// The testimonials written into the site. Once the session_reviews table exists
+// (supabase/migrations/20261224000000_session_reviews.sql), the site shows the
+// approved reviews from it instead, and these are only the fallback.
 export interface Testimonial {
   name: string
+  /** The student chose not to show their name. */
+  anonymous?: boolean
   service: string
   rating: number
   quoteEn: string

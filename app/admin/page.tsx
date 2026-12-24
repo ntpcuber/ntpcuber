@@ -18,8 +18,8 @@ interface Booking {
   meet_link?: string | null; session_at?: string | null; sessions_used?: number
 }
 type BookingPatch = Partial<Pick<Booking, 'status' | 'meet_link' | 'session_at' | 'sessions_used'>>
-/** What PATCH /api/admin/bookings/[id] sends back: the saved fields, plus any Calendar problem. */
-type BookingPatchReply = BookingPatch & { calendar_error?: string }
+/** What PATCH /api/admin/bookings/[id] sends back: the saved fields, plus any Calendar or review email problem. */
+type BookingPatchReply = BookingPatch & { calendar_error?: string; review_error?: string }
 interface Purchase { id: string; user_id: string; course_slug: string; purchased_at: string; amount_thb?: number; email?: string; userName?: string }
 interface UserRow { user_id: string; name: string; email: string; joined: string; bookings: number; courses: number }
 
@@ -28,7 +28,16 @@ interface ProgressView {
   done: number[]; furthest: number | null; lastSeen: string | null
 }
 
-type Tab = 'bookings' | 'users' | 'courses' | 'progress'
+type Tab = 'bookings' | 'users' | 'courses' | 'progress' | 'reviews'
+
+interface ReviewRow {
+  id: string; booking_id: string | null; session_number: number | null
+  status: 'requested' | 'pending' | 'approved' | 'hidden'
+  rating: number | null; comment: string | null; comment_th: string | null
+  show_name: boolean; display_name: string | null; service: string | null
+  requested_at: string | null; submitted_at: string | null; approved_at: string | null; created_at: string
+  student_name: string | null; student_email: string | null
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -68,6 +77,10 @@ export default function AdminPage() {
   // Last Google Calendar error per booking ('' = fine), shown with a Retry button.
   const [calendarErrors, setCalendarErrors] = useState<Record<string, string>>({})
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [reviews, setReviews] = useState<ReviewRow[]>([])
+  // null = not loaded yet; false = the session_reviews table doesn't exist yet
+  const [reviewsAvailable, setReviewsAvailable] = useState<boolean | null>(null)
+  const [reviewsError, setReviewsError] = useState('')
 
   useEffect(() => {
     getUser().then(async u => {
@@ -75,7 +88,7 @@ export default function AdminPage() {
       const isAdmin = (u.app_metadata as Record<string,unknown>)?.is_admin === true
       if (!isAdmin) { router.replace('/'); return }
       setReady(true)
-      await Promise.all([loadBookings(), loadUsers(), loadPurchases(), loadProgress()])
+      await Promise.all([loadBookings(), loadUsers(), loadPurchases(), loadProgress(), loadReviews()])
     })
   }, [])
 
@@ -153,6 +166,14 @@ export default function AdminPage() {
     setProgress(data || [])
   }
 
+  async function loadReviews() {
+    const { data, error } = await adminFetch<{ available: boolean; reviews: ReviewRow[] }>('/api/admin/reviews', 'GET')
+    if (error || !data) { setReviewsError('Could not load reviews: ' + (error ?? 'no response')); return }
+    setReviewsError('')
+    setReviewsAvailable(data.available)
+    setReviews(data.reviews)
+  }
+
   // Calls an admin-only server route with the current session token.
   // Returns the parsed JSON on success, or { error } with a readable message.
   async function adminFetch<T = unknown>(path: string, method: string, body?: unknown): Promise<{ data?: T; error?: string }> {
@@ -179,12 +200,15 @@ export default function AdminPage() {
   async function updateBooking(id: string, patch: BookingPatch | { sync_calendar: true }, okMsg: string): Promise<boolean> {
     const { data, error } = await adminFetch<BookingPatchReply>(`/api/admin/bookings/${id}`, 'PATCH', patch)
     if (error || !data) { showToast('Update failed: ' + (error ?? 'no response')); return false }
-    const { calendar_error: calendarError, ...saved } = data
+    const { calendar_error: calendarError, review_error: reviewError, ...saved } = data
     setBookings(prev => prev.map(b => b.id === id ? { ...b, ...saved } : b))
     setDetail(d => d?.id === id ? { ...d, ...saved } : d)
     setCalendarErrors(prev => ({ ...prev, [id]: calendarError ?? '' }))
     if (calendarError) showToast('Saved, but Google Calendar failed: ' + calendarError, 8000)
+    else if (reviewError) showToast('Saved, but ' + reviewError.charAt(0).toLowerCase() + reviewError.slice(1), 10000)
     else showToast(okMsg)
+    // A session marked done may have asked for a review.
+    if ('sessions_used' in patch || 'status' in patch) loadReviews()
     return true
   }
 
@@ -307,12 +331,12 @@ export default function AdminPage() {
             </svg>
           </button>
         </div>
-        {(['bookings','users','courses','progress'] as Tab[]).map(t => (
+        {(['bookings','users','courses','progress','reviews'] as Tab[]).map(t => (
           <button key={t} onClick={() => selectTab(t)}
             className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-medium border-l-2 transition-all ${tab === t ? 'text-green-600 border-green-500 bg-green-500/10 dark:text-green-400 dark:border-green-400 dark:bg-green-400/6' : 'text-neutral-500 border-transparent hover:text-neutral-900 dark:text-[#7c8787] dark:hover:text-[#d4d8d8]'}`}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
             <span className={`ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded ${tab === t ? 'bg-green-500/15 text-green-600 dark:bg-green-400/15 dark:text-green-400' : 'bg-neutral-200 text-neutral-500 dark:bg-[#242b2b] dark:text-[#7c8787]'}`}>
-              {t === 'bookings' ? bookings.length : t === 'users' ? users.length : t === 'courses' ? purchases.length : progressStarted}
+              {t === 'bookings' ? bookings.length : t === 'users' ? users.length : t === 'courses' ? purchases.length : t === 'reviews' ? reviews.filter(r => r.status === 'pending').length : progressStarted}
             </span>
           </button>
         ))}
@@ -417,6 +441,19 @@ export default function AdminPage() {
                 </div>
               </div>
             </>
+          )}
+
+          {/* Reviews */}
+          {tab === 'reviews' && (
+            <ReviewsPanel
+              reviews={reviews}
+              available={reviewsAvailable}
+              loadError={reviewsError}
+              adminFetch={adminFetch}
+              showToast={showToast}
+              onChange={(id, patch) => setReviews(prev => prev.map(r => r.id === id ? { ...r, ...patch } : r))}
+              reload={loadReviews}
+            />
           )}
 
           {/* Users */}
@@ -861,5 +898,153 @@ function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
         </>
       )}
     </div>
+  )
+}
+
+// ─── Reviews ─────────────────────────────────────────────────────────────────
+
+type ReviewFilter = 'pending' | 'approved' | 'hidden' | 'requested' | 'all'
+const REVIEW_FILTERS: { key: ReviewFilter; label: string }[] = [
+  { key: 'pending', label: 'To review' },
+  { key: 'approved', label: 'On the site' },
+  { key: 'hidden', label: 'Hidden' },
+  { key: 'requested', label: 'Asked, no reply' },
+  { key: 'all', label: 'All' },
+]
+
+// Students' reviews: Approve puts one on the home and coaching pages, Hide takes it off.
+function ReviewsPanel({ reviews, available, loadError, adminFetch, showToast, onChange, reload }: {
+  reviews: ReviewRow[]
+  available: boolean | null
+  loadError: string
+  adminFetch: AdminFetch
+  showToast: (msg: string, ms?: number) => void
+  onChange: (id: string, patch: Partial<ReviewRow>) => void
+  reload: () => Promise<void>
+}) {
+  const [filter, setFilter] = useState<ReviewFilter>('pending')
+  const [busy, setBusy] = useState('')
+
+  async function setStatus(r: ReviewRow, status: 'approved' | 'hidden') {
+    setBusy(r.id)
+    const { data, error } = await adminFetch<{ status: ReviewRow['status']; approved_at: string | null }>(
+      `/api/admin/reviews/${r.id}`, 'PATCH', { status })
+    setBusy('')
+    if (error || !data) { showToast('Update failed: ' + (error ?? 'no response'), 6000); return }
+    onChange(r.id, data)
+    showToast(status === 'approved' ? 'Approved: now on the home and coaching pages' : 'Hidden from the site')
+  }
+
+  async function resend(r: ReviewRow) {
+    if (!confirm(`Email ${r.student_email ?? 'the student'} the review link again?\n\nThe link in the earlier email stops working.`)) return
+    setBusy(r.id)
+    const { error } = await adminFetch(`/api/admin/reviews/${r.id}`, 'POST')
+    setBusy('')
+    if (error) { showToast('Not sent: ' + error, 10000); return }
+    showToast('Review link emailed again')
+    reload()
+  }
+
+  if (loadError) return <p className="text-red-600 font-mono text-[11px] dark:text-red-400">{loadError}</p>
+  if (available === null) return <p className="text-[12px] text-neutral-500 dark:text-[#7c8787]">Loading…</p>
+  if (!available) return (
+    <div className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-[12px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      The session_reviews table doesn&apos;t exist yet. Run supabase/migrations/20261224000000_session_reviews.sql in the Supabase SQL Editor.
+      Until then the site shows the testimonials written in lib/testimonials.ts, and no review emails go out.
+    </div>
+  )
+
+  const shown = reviews.filter(r => filter === 'all' || r.status === filter)
+  const count = (f: ReviewFilter) => f === 'all' ? reviews.length : reviews.filter(r => r.status === f).length
+  const statusCls: Record<ReviewRow['status'], string> = {
+    pending:   'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    approved:  'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30',
+    hidden:    'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border-neutral-300 dark:border-neutral-700',
+    requested: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30',
+  }
+  const statusLabel: Record<ReviewRow['status'], string> = {
+    pending: 'To review', approved: 'On the site', hidden: 'Hidden', requested: 'Asked',
+  }
+  const btn = 'px-3 py-1 rounded-lg text-[11px] font-semibold border disabled:opacity-40'
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {REVIEW_FILTERS.map(f => (
+          <button key={f.key} onClick={() => setFilter(f.key)}
+            className={`px-3 py-1 rounded-full text-[11px] font-medium border transition ${filter === f.key ? 'border-green-500 text-green-700 bg-green-500/10 dark:text-green-400' : 'border-neutral-300 text-neutral-500 hover:text-neutral-900 dark:border-[#242b2b] dark:text-[#7c8787] dark:hover:text-[#d4d8d8]'}`}>
+            {f.label} <span className="font-mono text-[10px]">{count(f.key)}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-neutral-500 dark:text-[#7c8787] mb-4">
+        Marking a session done (the Sessions done counter, or setting a booking to Completed) emails the student a review link.
+        Approved reviews show on the home and coaching pages, newest first.
+      </p>
+      {shown.length === 0 ? (
+        <p className="text-center py-10 text-neutral-500 font-mono text-[11px] dark:text-[#7c8787] bg-neutral-100 border border-neutral-200 rounded-[10px] dark:bg-[#0e1010] dark:border-[#1a1f1f]">No reviews here</p>
+      ) : (
+        <div className="space-y-3">
+          {shown.map(r => {
+            const session = r.session_number && r.service && sessionsTotal(r.service) > 1
+              ? ` · session ${r.session_number}/${sessionsTotal(r.service)}` : ''
+            const when = r.status === 'requested' ? r.requested_at : (r.submitted_at ?? r.created_at)
+            return (
+              <div key={r.id} className="bg-neutral-100 border border-neutral-200 rounded-[10px] p-4 dark:bg-[#0e1010] dark:border-[#1a1f1f]">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className={`font-mono text-[9px] uppercase tracking-widest px-2 py-0.5 rounded border ${statusCls[r.status]}`}>{statusLabel[r.status]}</span>
+                  {r.rating !== null && (
+                    <span className="text-amber-500 text-[13px] tracking-wider" aria-label={`${r.rating} of 5 stars`}>
+                      {'★'.repeat(r.rating)}<span className="text-neutral-300 dark:text-neutral-700">{'★'.repeat(5 - r.rating)}</span>
+                    </span>
+                  )}
+                  <span className="font-mono text-[10px] text-neutral-500 dark:text-[#7c8787] ml-auto">
+                    {r.status === 'requested' ? 'asked ' : ''}{when ? timeAgo(when) : ''}
+                  </span>
+                </div>
+                {r.comment && <p className="text-[13px] text-neutral-800 dark:text-[#d4d8d8] whitespace-pre-line break-words">{r.comment}</p>}
+                {r.comment_th && <p className="text-[12px] text-neutral-600 dark:text-[#9aa3a3] whitespace-pre-line break-words mt-2">{r.comment_th}</p>}
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+                  <div className="text-[11px] text-neutral-500 dark:text-[#7c8787] min-w-0">
+                    <p className="text-neutral-800 dark:text-[#d4d8d8] font-semibold">
+                      {r.student_name ?? r.display_name ?? '—'}
+                      {r.student_email && <span className="font-mono font-normal text-neutral-500 dark:text-[#7c8787]"> · {r.student_email}</span>}
+                      {!r.booking_id && <span className="font-normal"> · imported testimonial</span>}
+                    </p>
+                    <p className="break-words">{r.service ?? '—'}{session}</p>
+                    {r.status !== 'requested' && (
+                      <p>Shown as: {r.show_name && r.display_name ? r.display_name : 'NTP Cuber student (name hidden)'}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    {r.status === 'requested' ? (
+                      <button onClick={() => resend(r)} disabled={busy === r.id}
+                        className={`${btn} border-neutral-300 text-neutral-700 dark:border-[#242b2b] dark:text-[#d4d8d8]`}>
+                        {busy === r.id ? 'Sending…' : 'Email link again'}
+                      </button>
+                    ) : (
+                      <>
+                        {r.status !== 'approved' && (
+                          <button onClick={() => setStatus(r, 'approved')} disabled={busy === r.id}
+                            className={`${btn} bg-green-100 border-green-300 text-green-700 dark:bg-green-400/12 dark:border-green-400/30 dark:text-green-400`}>
+                            Approve
+                          </button>
+                        )}
+                        {r.status !== 'hidden' && (
+                          <button onClick={() => setStatus(r, 'hidden')} disabled={busy === r.id}
+                            className={`${btn} border-neutral-300 text-neutral-600 dark:border-[#242b2b] dark:text-[#7c8787]`}>
+                            Hide
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
   )
 }
