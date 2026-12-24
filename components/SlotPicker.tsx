@@ -160,7 +160,7 @@ export default function SlotPicker({
       )}
 
       <div>
-        <label className="block mb-3 text-neutral-600 dark:text-neutral-400">{t.date}</label>
+        <label className="block mb-3 text-lg font-bold text-neutral-900 dark:text-white">{t.date}</label>
         {/* Bleeds to the screen edge on phones so the strip scrolls naturally */}
         <div className="-mx-6 px-6 scroll-px-6 md:mx-0 md:px-0 md:scroll-px-0 flex gap-2 overflow-x-auto snap-x pb-2 [scrollbar-width:thin]" role="listbox" aria-label={t.date}>
           {data.days.map(d => {
@@ -196,8 +196,8 @@ export default function SlotPicker({
       </div>
 
       <div>
-        <label className="block mb-3 text-neutral-600 dark:text-neutral-400">
-          {t.time} <span className="text-xs text-neutral-500">· {t.tz}</span>
+        <label className="block mb-3 text-lg font-bold text-neutral-900 dark:text-white">
+          {t.time} <span className="text-xs font-normal text-neutral-500">· {t.tz}</span>
         </label>
         {daySlots.length === 0 ? (
           <p className="text-sm text-neutral-500">{t.pickDate}</p>

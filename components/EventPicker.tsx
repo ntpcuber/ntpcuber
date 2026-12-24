@@ -23,8 +23,8 @@ export default function EventPicker({
   const t = T[lang]
   return (
     <div id="event-group" className={`rounded-2xl ${invalid ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
-      <p id="event-label" className="block mb-3 text-neutral-600 dark:text-neutral-400">🏆 {t.label}</p>
-      <div role="group" aria-labelledby="event-label" className="grid grid-cols-6 gap-2">
+      <p id="event-label" className="block mb-3 text-lg font-bold text-neutral-900 dark:text-white">🏆 {t.label}</p>
+      <div role="group" aria-labelledby="event-label" className="grid max-w-sm grid-cols-6 gap-2">
         {COACHING_EVENTS.map((ev, i) => {
           // Keep the tooltip inside the card: edge columns line it up with their edge.
           const col = i % 6
