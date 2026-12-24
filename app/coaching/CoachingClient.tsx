@@ -16,7 +16,7 @@ import { sessionWeeks } from '@/lib/coaching/availability'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
-const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
+const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx','FTO (Face Turning Octahedron)']
 
 const TABS = [
   { id: 'critique', label: 'tabCritique' },
@@ -1153,7 +1153,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
               {currentStep === 2 && (
                 <div className="space-y-6">
                   <div>
-                    <label className="block mb-2 text-neutral-600 dark:text-neutral-400">🏆 WCA Event</label>
+                    <label className="block mb-2 text-neutral-600 dark:text-neutral-400">🏆 Event</label>
                     <select required value={wcaEvent} onChange={e => setWcaEvent(e.target.value)} className={inputCls}>
                       <option value="">{lang === 'th' ? 'เลือกประเภท' : 'Select event'}</option>
                       {WCA_EVENTS.map(ev => <option key={ev}>{ev}</option>)}
