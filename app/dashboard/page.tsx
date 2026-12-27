@@ -11,6 +11,7 @@ import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 import {
   ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
 } from '@/lib/coaching/status'
+import { eventsLabel } from '@/lib/coaching/events'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
@@ -283,6 +284,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <p className="text-xs text-neutral-500">{date}</p>
+                      {b.wca_event && <p className="text-xs text-neutral-500 mt-1">🏆 {eventsLabel(b.wca_event)}</p>}
                       {b.amount_thb && <p className="text-xs text-neutral-500 mt-1">💳 ฿{b.amount_thb}</p>}
                       {useBy && (
                         <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">

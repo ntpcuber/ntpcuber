@@ -74,7 +74,7 @@ export function fmtSlotWeeks(slot: string, minutes: number, weeks: number, lang:
 interface SlotData { durationMin: number; weeks?: number; days: string[]; slots: string[]; setupMissing?: boolean }
 
 export default function SlotPicker({
-  service, pricingPreview, lang, value, onChange, reloadKey, invalid,
+  service, pricingPreview, lang, value, onChange, reloadKey, invalid, weekEvents,
 }: {
   service: ServiceCode
   pricingPreview: string | null
@@ -84,6 +84,8 @@ export default function SlotPicker({
   /** Change to fetch the times again (e.g. after a slot was taken). */
   reloadKey: number
   invalid?: boolean
+  /** Two-event Mastery Pack: the event of each week, shown next to its date. */
+  weekEvents?: string[]
 }) {
   const t = T[lang]
   const [retry, setRetry] = useState(0)
@@ -228,7 +230,12 @@ export default function SlotPicker({
           <div className="mt-4 text-sm text-neutral-700 dark:text-neutral-300">
             <p className="mb-1 text-neutral-500">{t.yourWeeks(weeks)}</p>
             <ol className="list-decimal pl-5 space-y-0.5">
-              {fmtSlotWeeks(value, data.durationMin, weeks, lang).map(w => <li key={w}>{w}</li>)}
+              {fmtSlotWeeks(value, data.durationMin, weeks, lang).map((w, i) => (
+                <li key={w}>
+                  {w}
+                  {weekEvents?.[i] && <span className="font-bold text-indigo-600 dark:text-indigo-400"> · {weekEvents[i]}</span>}
+                </li>
+              ))}
             </ol>
           </div>
         )}
