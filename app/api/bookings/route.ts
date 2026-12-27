@@ -12,7 +12,7 @@ import {
 import { isFreeSlot, toSlotIso, weeklyStarts } from '@/lib/coaching/slots'
 import { coachingRules, isMissingTable, isOverlap, loadBusy, slotInput } from '@/lib/server/sessions'
 import { callAppsScript } from '@/lib/server/appsScript'
-import { isCoachingEvent } from '@/lib/coaching/events'
+import { eventsLabel, isCoachingEvent, joinEvents } from '@/lib/coaching/events'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -73,6 +73,16 @@ export async function POST(req: Request) {
   } else {
     wcaEvent = str(body.wcaEvent, 50)
     if (!wcaEvent || !isCoachingEvent(wcaEvent)) return jsonError('Please choose a WCA event', 400)
+
+    // Mastery Pack only: a second event, for sessions 2 and 4.
+    const second = optStr(body.wcaEvent2, 50)
+    if (second !== null) {
+      if (code !== 'pack_4') return jsonError('Only the Mastery Pack can have two events', 400)
+      if (!second || !isCoachingEvent(second) || second === wcaEvent) {
+        return jsonError('Please choose two different WCA events', 400)
+      }
+      wcaEvent = joinEvents(wcaEvent, second)
+    }
 
     const slot = str(body.slotStart, 40)
     if (!slot || Number.isNaN(Date.parse(slot))) return jsonError('Please choose a session time', 400)
@@ -199,7 +209,7 @@ export async function POST(req: Request) {
     sessionWhenEn: slotStart ? fmtWeeklySessions(slotStart, endIso, starts.length, 'en') : '',
     sessionWhenTh: slotStart ? fmtWeeklySessions(slotStart, endIso, starts.length, 'th') : '',
     videoLink:     videoLink ?? '',
-    wcaEvent:      wcaEvent ?? '',
+    wcaEvent:      eventsLabel(wcaEvent),
     receiptData,
     receiptName,
   }, 15_000)

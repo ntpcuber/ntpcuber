@@ -17,7 +17,10 @@ export const COACHING_RULES: SlotRules = {
   // Days off and exams. Students can't book anything that overlaps.
   // WCA competitions you're accepted into are added automatically (see below).
   // Example: { start: '2026-12-31T00:00:00+07:00', end: '2027-01-02T00:00:00+07:00' },
-  timeOff: [],
+  timeOff: [
+    // New Year break: Wed 30 Dec 2026 to Fri 1 Jan 2027, all three days.
+    { start: '2026-12-30T00:00:00+07:00', end: '2027-01-02T00:00:00+07:00' },
+  ],
 
   stepMin: 30,       // offer a start time every 30 minutes
   bufferMin: 15,     // keep 15 minutes free before and after each session

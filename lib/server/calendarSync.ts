@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { ACTIVE_STATUSES, fmtSessionRange, isBookingStatus, isLiveService, sessionsTotal } from '@/lib/coaching/status'
 import { callAppsScript, calendarEnabled } from './appsScript'
 import { sessionNumber } from '@/lib/coaching/sessionNumber'
+import { eventForSession } from '@/lib/coaching/events'
 
 interface SessionRow {
   id: string
@@ -53,22 +54,26 @@ export async function syncCalendar(admin: SupabaseClient, bookingId: string): Pr
   const used = booking.sessions_used ?? 0
   const syncNow = Date.now()
 
-  const common = (s: SessionRow) => ({
-    bookingId,
-    sessionId: s.id,
-    name: booking.name,
-    email: booking.email,
-    service: booking.service,
-    wcaEvent: booking.wca_event ?? '',
-    goal: booking.goal ?? '',
-    start: new Date(s.starts_at).toISOString(),
-    end: new Date(s.ends_at).toISOString(),
-    whenEn: fmtSessionRange(s.starts_at, s.ends_at, 'en'),
-    whenTh: fmtSessionRange(s.starts_at, s.ends_at, 'th'),
-    sessionNumber: sessionNumber(s, sessions, used, total, syncNow),
-    sessionsTotal: total,
-    meetLink: meetLink ?? '',
-  })
+  const common = (s: SessionRow) => {
+    const number = sessionNumber(s, sessions, used, total, syncNow)
+    return {
+      bookingId,
+      sessionId: s.id,
+      name: booking.name,
+      email: booking.email,
+      service: booking.service,
+      // A pack with two events alternates: each session gets its own.
+      wcaEvent: eventForSession(booking.wca_event, number),
+      goal: booking.goal ?? '',
+      start: new Date(s.starts_at).toISOString(),
+      end: new Date(s.ends_at).toISOString(),
+      whenEn: fmtSessionRange(s.starts_at, s.ends_at, 'en'),
+      whenTh: fmtSessionRange(s.starts_at, s.ends_at, 'th'),
+      sessionNumber: number,
+      sessionsTotal: total,
+      meetLink: meetLink ?? '',
+    }
+  }
 
   const setSession = (id: string, patch: Partial<SessionRow>) =>
     admin.from('coaching_sessions').update(patch).eq('id', id)

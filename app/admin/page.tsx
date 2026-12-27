@@ -10,6 +10,7 @@ import {
   BOOKING_STATUSES as STATUSES, PAID_STATUSES, MEET_LINK_RE, fmtSessionTime, fromBangkokInput, isLiveService, sessionsTotal,
   toBangkokInput,
 } from '@/lib/coaching/status'
+import { eventsLabel } from '@/lib/coaching/events'
 
 interface Booking {
   id: string; name: string; email: string; service: string; wca_event?: string
@@ -420,7 +421,7 @@ export default function AdminPage() {
                               </p>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{b.wca_event || '—'}</td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{eventsLabel(b.wca_event) || '—'}</td>
                           <td className="px-4 py-3 text-[11px] text-neutral-500 dark:text-[#7c8787]">{b.available_days?.join(', ') || '—'}</td>
                           <td className="px-4 py-3 font-mono text-[11px] text-neutral-700 dark:text-[#d4d8d8]">{new Date(b.booked_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'})}</td>
                           <td className="px-4 py-3 font-mono text-green-600 dark:text-green-400">{b.amount_thb ? '฿'+b.amount_thb : '—'}</td>
@@ -625,7 +626,7 @@ export default function AdminPage() {
               <button onClick={() => setDetail(null)} className="shrink-0 ml-3 text-neutral-500 hover:text-neutral-900 dark:text-[#7c8787] dark:hover:text-[#d4d8d8] text-lg">✕</button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[12px] mb-5">
-              {[['Service', detail.service],['WCA Event', detail.wca_event||'—'],['Days', detail.available_days?.join(', ')||'—'],['Pref. Time', detail.preferred_time||'—'],['Alt. Time', detail.secondary_time||'—'],['Amount', detail.amount_thb ? '฿'+detail.amount_thb : '—'],['Goal', detail.goal||'—'],['Booked', new Date(detail.booked_at).toLocaleString('en-GB')]].map(([k,v]) => (
+              {[['Service', detail.service],['WCA Event', eventsLabel(detail.wca_event)||'—'],['Days', detail.available_days?.join(', ')||'—'],['Pref. Time', detail.preferred_time||'—'],['Alt. Time', detail.secondary_time||'—'],['Amount', detail.amount_thb ? '฿'+detail.amount_thb : '—'],['Goal', detail.goal||'—'],['Booked', new Date(detail.booked_at).toLocaleString('en-GB')]].map(([k,v]) => (
                 <div key={k} className="min-w-0"><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#7c8787]">{k}</p><p className="text-neutral-800 dark:text-[#d4d8d8] break-words">{v}</p></div>
               ))}
               {detail.video_link && (

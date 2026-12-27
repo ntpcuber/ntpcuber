@@ -11,6 +11,8 @@ import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
 import SlotPicker, { fmtSlotRange, fmtSlotWeeks } from '@/components/SlotPicker'
 import EventPicker from '@/components/EventPicker'
+import PackEvents from '@/components/PackEvents'
+import { eventForSession, joinEvents, shortEventName } from '@/lib/coaching/events'
 import { formatBaht, isCritique as isCritiqueCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
 import { PAID_STATUSES } from '@/lib/coaching/status'
 import { sessionWeeks } from '@/lib/coaching/availability'
@@ -78,7 +80,7 @@ const translations: Record<string, {
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
   errSave: string; errFileTooLarge: string; errPickSlot: string; errPickEvent: string; errSlotTaken: string
-  slotChosen: string; receiptAttached: string
+  slotChosen: string; slotsChosen: string; receiptAttached: string
   stepService: string; stepDetails: string; stepPayment: string; btnBack: string; btnNext: string
   howTitle: string; howSteps: { title: string; desc: string }[]
   faqTitle: string; faqItems: { q: string; a: string; packExpiry?: boolean }[]; faqMore: string; faqMoreLink: string
@@ -146,7 +148,7 @@ const translations: Record<string, {
     errPickSlot: 'Please choose a date and start time.',
     errPickEvent: 'Please choose the event you want coaching for.',
     errSlotTaken: 'Sorry, someone just booked that time. Please choose another one. Your receipt is kept.',
-    slotChosen: 'Your session',
+    slotChosen: 'Your session', slotsChosen: 'Your sessions',
     receiptAttached: 'Receipt attached:',
     stepService: 'Service', stepDetails: 'Details', stepPayment: 'Payment',
     btnBack: 'Back', btnNext: 'Next',
@@ -228,6 +230,7 @@ const translations: Record<string, {
           'Comprehensive progression with a structured 4-week training plan',
           'Weekly check-in to track your progress',
           'Focus on all aspects: algorithms, ergonomics and efficiency.',
+          'Stick to one event, or alternate between two',
         ],
       },
     ],
@@ -294,7 +297,7 @@ const translations: Record<string, {
     errPickSlot: 'กรุณาเลือกวันและเวลาเริ่มเรียน',
     errPickEvent: 'กรุณาเลือกประเภทที่ต้องการให้โค้ช',
     errSlotTaken: 'ขออภัย เวลานี้เพิ่งถูกจองไป กรุณาเลือกเวลาอื่น (สลิปที่แนบไว้ยังอยู่)',
-    slotChosen: 'เวลาเรียนของคุณ',
+    slotChosen: 'เวลาเรียนของคุณ', slotsChosen: 'เวลาเรียนของคุณ',
     receiptAttached: 'แนบสลิปแล้ว:',
     stepService: 'บริการ', stepDetails: 'รายละเอียด', stepPayment: 'ชำระเงิน',
     btnBack: 'ย้อนกลับ', btnNext: 'ถัดไป',
@@ -376,6 +379,7 @@ const translations: Record<string, {
           'แผนการฝึกซ้อมต่อเนื่อง 4 สัปดาห์ เพื่อการพัฒนาที่เห็นผล',
           'ติดตามผลรายสัปดาห์เพื่อเช็คการฝึกซ้อม',
           'ให้ความสำคัญรอบด้านไม่ว่าจะเป็นสูตรที่ใช้ วิธีการหมุนที่คล่องตัว และ ประสิทธิภาพในการแก้',
+          'เลือกเรียนประเภทเดียว หรือสลับกันสองประเภทก็ได้',
         ],
       },
     ],
@@ -511,6 +515,8 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
   const [selectedService, setSelectedService] = useState('')
   const [videoLink, setVideoLink] = useState('')
   const [wcaEvent, setWcaEvent] = useState('')
+  const [twoEvents, setTwoEvents] = useState(false)       // Mastery Pack only
+  const [wcaEvent2, setWcaEvent2] = useState('')          // sessions 2 and 4
   const [slotStart, setSlotStart] = useState('')          // "2026-12-20T14:00:00+07:00"
   const [slotMinutes, setSlotMinutes] = useState(60)
   const [slotsReload, setSlotsReload] = useState(0)
@@ -542,10 +548,17 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
   // selectedService holds a ServiceCode ('' = none), so switching language keeps the choice.
   const selectedCode = selectedService ? (selectedService as ServiceCode) : null
   const isCritique = selectedCode ? isCritiqueCode(selectedCode) : false
+  const alternating = selectedCode === 'pack_4' && twoEvents
+  const eventMissing = !wcaEvent || (alternating && !wcaEvent2)
+  // Two-event Mastery Pack: the event of each week, next to its date.
+  const weekEvents = alternating && !eventMissing
+    ? [1, 2, 3, 4].map(n => shortEventName(eventForSession(joinEvents(wcaEvent, wcaEvent2), n)))
+    : undefined
   const publishesVideo = trans.services.find(s => s.code === selectedService)?.publishesVideo === true
   const progressMode: ProgressMode = !selectedService ? 1 : isCritique ? 2 : 3
   const selectedAmount = selectedCode ? prices[selectedCode] : null
-  const qrSrc = selectedAmount ? `https://promptpay.io/0868545948/${selectedAmount}.png` : '/image/qr_payment.jpeg'
+  // Built by our own route (lib/coaching/promptpay.ts), not promptpay.io, which drops a leading 0 from the check code.
+  const qrSrc = selectedAmount ? `/api/promptpay-qr?amount=${selectedAmount}` : '/image/qr_payment.jpeg'
 
   // Return-client rate: only for eligible accounts, and only while it's actually cheaper
   const returnRateAvailable = returnDiscount > 0
@@ -611,7 +624,7 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
 
     const MAX_SIZE = 2 * 1024 * 1024
     if (receiptFile && receiptFile.size > MAX_SIZE) { showToast(trans.errFileTooLarge); return }
-    if (!isCritique && !wcaEvent)                   { showToast(trans.errPickEvent); goToStep(2); return }
+    if (!isCritique && eventMissing)                { showToast(trans.errPickEvent); goToStep(2); return }
     if (!isCritique && !slotStart)                  { showToast(trans.errPickSlot); goToStep(2); return }
     if (!selectedCode || selectedAmount === null) return
 
@@ -634,6 +647,7 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
           name, email,
           videoLink:      isCritique ? videoLink : undefined,
           wcaEvent:       isCritique ? undefined : wcaEvent,
+          wcaEvent2:      alternating ? wcaEvent2 : undefined,
           slotStart:      isCritique ? undefined : slotStart,
           goal:           isCritique ? undefined : goal,
           receiptData:    cachedReceipt,
@@ -663,6 +677,7 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
       setSubmitted(true)
       setSlotError(false); setEventError(false)
       setSelectedService(''); setVideoLink(''); setWcaEvent(''); setSlotStart('')
+      setTwoEvents(false); setWcaEvent2('')
       setSlotsReload(n => n + 1); setGoal('')
       setPaymentConfirmed(false); setReceiptFile(null); setCachedReceipt('')
       setCurrentStep(1)
@@ -1086,10 +1101,10 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
               e.preventDefault()
               if (currentStep === 1) { goToStep(2); return }
               if (currentStep === 2) {
-                if (!wcaEvent) {
+                if (eventMissing) {
                   setEventError(true)
                   showToast(trans.errPickEvent)
-                  document.getElementById('event-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  document.getElementById(wcaEvent ? 'event2-group' : 'event-group')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                   return
                 }
                 if (!slotStart) {
@@ -1164,12 +1179,25 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
               {/* ── Step 2: Logistics (live sessions only) ── */}
               {currentStep === 2 && (
                 <div className="space-y-6">
-                  <EventPicker
-                    value={wcaEvent}
-                    onChange={ev => { setWcaEvent(ev); setEventError(false) }}
-                    lang={lang === 'th' ? 'th' : 'en'}
-                    invalid={eventError}
-                  />
+                  {selectedCode === 'pack_4' ? (
+                    <PackEvents
+                      two={twoEvents}
+                      onTwoChange={two => { setTwoEvents(two); setWcaEvent2(''); setEventError(false) }}
+                      first={wcaEvent}
+                      onFirstChange={ev => { setWcaEvent(ev); setEventError(false) }}
+                      second={wcaEvent2}
+                      onSecondChange={ev => { setWcaEvent2(ev); setEventError(false) }}
+                      lang={lang === 'th' ? 'th' : 'en'}
+                      invalid={eventError}
+                    />
+                  ) : (
+                    <EventPicker
+                      value={wcaEvent}
+                      onChange={ev => { setWcaEvent(ev); setEventError(false) }}
+                      lang={lang === 'th' ? 'th' : 'en'}
+                      invalid={eventError}
+                    />
+                  )}
                   {eventError && (
                     <p className="-mt-3 text-sm text-red-500 dark:text-red-400">{trans.errPickEvent}</p>
                   )}
@@ -1183,6 +1211,7 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
                       onChange={(slot, minutes) => { setSlotStart(slot); setSlotMinutes(minutes); setSlotError(false) }}
                       reloadKey={slotsReload}
                       invalid={slotError}
+                      weekEvents={weekEvents}
                     />
                   )}
                   {slotError && (
@@ -1208,11 +1237,16 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-600/5 px-4 py-3">
                       <p className="text-sm text-neutral-800 dark:text-neutral-200">
                         <span aria-hidden="true">🗓️ </span>
-                        <span className="text-neutral-500">{trans.slotChosen}: </span>
+                        <span className="text-neutral-500">{selectedCode && sessionWeeks(selectedCode) > 1 ? trans.slotsChosen : trans.slotChosen}: </span>
                         {selectedCode && sessionWeeks(selectedCode) > 1 ? (
                           <span className="block font-bold">
                             {fmtSlotWeeks(slotStart, slotMinutes, sessionWeeks(selectedCode), lang === 'th' ? 'th' : 'en')
-                              .map(w => <span key={w} className="block">{w}</span>)}
+                              .map((w, i) => (
+                                <span key={w} className="block">
+                                  {w}
+                                  {weekEvents && <span className="text-indigo-600 dark:text-indigo-400"> · {weekEvents[i]}</span>}
+                                </span>
+                              ))}
                           </span>
                         ) : (
                           <span className="font-bold">{fmtSlotRange(slotStart, slotMinutes, lang === 'th' ? 'th' : 'en')}</span>
