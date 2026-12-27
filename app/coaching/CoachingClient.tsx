@@ -544,7 +544,8 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const publishesVideo = trans.services.find(s => s.code === selectedService)?.publishesVideo === true
   const progressMode: ProgressMode = !selectedService ? 1 : isCritique ? 2 : 3
   const selectedAmount = selectedCode ? prices[selectedCode] : null
-  const qrSrc = selectedAmount ? `https://promptpay.io/0868545948/${selectedAmount}.png` : '/image/qr_payment.jpeg'
+  // Built by our own route (lib/coaching/promptpay.ts), not promptpay.io, which drops a leading 0 from the check code.
+  const qrSrc = selectedAmount ? `/api/promptpay-qr?amount=${selectedAmount}` : '/image/qr_payment.jpeg'
 
   // Return-client rate: only for eligible accounts, and only while it's actually cheaper
   const returnRateAvailable = returnDiscount > 0

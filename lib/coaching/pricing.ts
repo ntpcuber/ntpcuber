@@ -80,6 +80,12 @@ const PERIODS: PricePeriod[] = [
   },
 ]
 
+/** Every amount in every price period, lowest first (for the payment QR route and tests). */
+export function allPriceAmounts(): number[] {
+  const all = PERIODS.flatMap(p => SERVICE_CODES.map(c => p.prices[c]))
+  return [...new Set(all)].sort((a, b) => a - b)
+}
+
 // Sessions bought at the promo price must be used by these dates (shown in the terms).
 export const PROMO_USE_BY = {
   single: '2027-01-31T00:00:00+07:00',
