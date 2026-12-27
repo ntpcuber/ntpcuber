@@ -13,22 +13,28 @@ const T = {
  * so phones (no hover) see it too. Screen readers get the name as the label.
  */
 export default function EventPicker({
-  value, onChange, lang, invalid = false,
+  value, onChange, lang, invalid = false, title, disabledName, id = 'event',
 }: {
   value: string
   onChange: (name: string) => void
   lang: 'en' | 'th'
   invalid?: boolean
+  /** Replaces the default heading. */
+  title?: string
+  /** An event that can't be picked here (already picked in the pack's other list). */
+  disabledName?: string
+  /** Prefix for element ids, when two pickers are on the page. */
+  id?: string
 }) {
   const t = T[lang]
   return (
-    <div id="event-group" className={`rounded-2xl ${invalid ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
-      <p id="event-label" className="block mb-3 text-lg font-bold text-neutral-900 dark:text-white">🏆 {t.label}</p>
-      <div role="group" aria-labelledby="event-label" className="grid max-w-sm grid-cols-6 gap-2">
+    <div id={`${id}-group`} className={`rounded-2xl ${invalid ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
+      <p id={`${id}-label`} className="block mb-3 text-lg font-bold text-neutral-900 dark:text-white">{title ?? `🏆 ${t.label}`}</p>
+      <div role="group" aria-labelledby={`${id}-label`} className="grid max-w-md grid-cols-7 gap-1.5 sm:gap-2">
         {COACHING_EVENTS.map((ev, i) => {
           // Keep the tooltip inside the card: edge columns line it up with their edge.
-          const col = i % 6
-          const tipPos = col < 2 ? 'left-0' : col > 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
+          const col = i % 7
+          const tipPos = col < 2 ? 'left-0' : col > 4 ? 'right-0' : 'left-1/2 -translate-x-1/2'
           const active = ev.name === value
           const icon = `url(${eventIconUrl(ev)})`
           return (
@@ -37,8 +43,9 @@ export default function EventPicker({
               type="button"
               aria-pressed={active}
               aria-label={ev.name}
+              disabled={ev.name === disabledName}
               onClick={() => onChange(ev.name)}
-              className={`group relative flex aspect-square items-center justify-center rounded-xl border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950 ${
+              className={`disabled:cursor-not-allowed disabled:opacity-25 group relative flex aspect-square items-center justify-center rounded-xl border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950 ${
                 active
                   ? 'border-indigo-600 bg-indigo-600 text-white'
                   : 'border-neutral-300 bg-white text-neutral-800 hover:border-indigo-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
