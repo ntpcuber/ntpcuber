@@ -43,3 +43,27 @@ test('"Add remaining weeks" skips a week that lands on Fri 1 Jan', () => {
   assert.deepEqual(plan.hold, ['2027-01-08T19:00:00+07:00', '2027-01-15T19:00:00+07:00'])
   assert.ok(plan.skipped.some(x => x.start.startsWith('2027-01-01') && x.reason === 'time_off'))
 })
+
+test('Fridays open at 20:30: first start 20:30, last 1-hour start 22:00, last 30-minute start 22:30', () => {
+  // Fri 8 Jan 2027, seen from Sun 27 Dec 2026 (past the New Year break).
+  const now = new Date('2026-12-27T16:00:00+07:00')
+  const fri = (slots: string[]) => slots.filter(s => s.startsWith('2027-01-08'))
+  const hour = fri(freeSlots({ now, durationMin: 60, rules: COACHING_RULES, busy: [] }).slots)
+  assert.deepEqual(hour, [
+    '2027-01-08T20:30:00+07:00', '2027-01-08T21:00:00+07:00',
+    '2027-01-08T21:30:00+07:00', '2027-01-08T22:00:00+07:00',
+  ])
+  const half = fri(freeSlots({ now, durationMin: 30, rules: COACHING_RULES, busy: [] }).slots)
+  assert.equal(half[0], '2027-01-08T20:30:00+07:00')
+  assert.equal(half.at(-1), '2027-01-08T22:30:00+07:00')
+  assert.equal(half.length, 5)
+})
+
+test('a Friday Mastery Pack can start at 20:30 and keeps that time all 4 weeks', () => {
+  const now = new Date('2026-12-27T16:00:00+07:00')
+  const { slots } = freeSlots({ now, durationMin: 60, rules: COACHING_RULES, busy: [], weeks: 4 })
+  assert.ok(slots.includes('2027-01-08T20:30:00+07:00'))
+  assert.ok(!slots.some(s => s.startsWith('2027-01-08T19') || s.startsWith('2027-01-08T20:00')))
+  const plan = planExtraWeeks({ after: at('2027-01-08T20:30:00+07:00'), count: 3, durationMin: 60, rules: COACHING_RULES, busy: [] })
+  assert.deepEqual(plan.hold, ['2027-01-15T20:30:00+07:00', '2027-01-22T20:30:00+07:00', '2027-01-29T20:30:00+07:00'])
+})
