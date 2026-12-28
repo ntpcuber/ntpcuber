@@ -1,9 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { signIn, signUp, signInWithGoogle, getUser, supabase } from '@/lib/supabase'
+import {
+  signIn, signUp, signInWithGoogle, getUser, supabase, setNewPassword, authLinkOnLoad, forgetAuthLink,
+} from '@/lib/supabase'
 import { rememberNextForGoogle, safeNext } from '@/lib/auth/nextPath'
 
 export default function LoginClient() {
@@ -16,13 +18,25 @@ export default function LoginClient() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [showPw, setShowPw] = useState(false)
+  // Opened from a password reset email: show "Set a new password" instead of
+  // sending the (now signed-in) person straight on to their dashboard.
+  const [resetMode, setResetMode] = useState(false)
+  const resetRef = useRef(false)
 
   useEffect(() => {
-    getUser().then(user => { if (user) router.replace(next) })
-    
-    // ✅ THE FIX: Listen for OAuth callback completing
+    const link = authLinkOnLoad()
+    if (link?.recovery) { resetRef.current = true; setResetMode(true) }
+    else if (link?.error) {
+      setError(`That email link didn't work: ${link.error}. You can ask for a new one below.`)
+      forgetAuthLink()
+    }
+
+    getUser().then(user => { if (user && !resetRef.current) router.replace(next) })
+
+    // Signing in from an email link (or Google) finishes after the page loads.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) {
+      if (event === 'PASSWORD_RECOVERY') { resetRef.current = true; setResetMode(true); return }
+      if (event === 'SIGNED_IN' && session && !resetRef.current) {
         const isAdmin = (session.user?.app_metadata as Record<string, unknown>)?.is_admin === true
         router.replace(safeNext(searchParams.get('next')) || (isAdmin ? '/admin' : '/dashboard'))
       }
@@ -41,6 +55,31 @@ export default function LoginClient() {
       router.replace(safeNext(searchParams.get('next')) || (isAdmin ? '/admin' : '/dashboard'))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleNewPassword(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError(''); setSuccess('')
+    const fd = new FormData(e.currentTarget)
+    const password = fd.get('password') as string
+    if (password !== (fd.get('confirm') as string)) { setError('The two passwords are not the same.'); return }
+    setLoading(true)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('This reset link has expired. Please ask for a new one below.')
+      await setNewPassword(password)
+      forgetAuthLink()
+      resetRef.current = false
+      setSuccess('Your password is changed. Taking you to your account…')
+      const isAdmin = (session.user?.app_metadata as Record<string, unknown>)?.is_admin === true
+      setTimeout(() => router.replace(safeNext(searchParams.get('next')) || (isAdmin ? '/admin' : '/dashboard')), 1200)
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not change the password'
+      if (/expired/i.test(message)) { forgetAuthLink(); resetRef.current = false; setResetMode(false) }
+      setError(message)
     } finally {
       setLoading(false)
     }
@@ -98,6 +137,24 @@ export default function LoginClient() {
             <span className="font-extrabold tracking-tight text-neutral-900 dark:text-white">NTP Cuber</span>
           </div>
 
+          {resetMode ? (
+            <>
+              <h1 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">Set a new password</h1>
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-6">Choose the password you&apos;ll sign in with from now on.</p>
+              {error   && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-700 dark:text-red-400 text-sm">{error}</div>}
+              {success && <div className="mb-4 p-3 bg-green-500/10 border border-green-500/30 rounded-xl text-green-700 dark:text-green-400 text-sm">{success}</div>}
+              <form onSubmit={handleNewPassword} className="space-y-4">
+                <input name="password" type="password" required minLength={6} autoComplete="new-password"
+                  placeholder="New password (min 6 chars)" className={inputCls} />
+                <input name="confirm" type="password" required minLength={6} autoComplete="new-password"
+                  placeholder="Type it again" className={inputCls} />
+                <button type="submit" disabled={loading || !!success}
+                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition active:scale-95 disabled:opacity-60">
+                  {loading ? 'Please wait…' : 'Save new password'}
+                </button>
+              </form>
+            </>
+          ) : (<>
           {/* Tabs */}
           <div className="flex gap-6 mb-6 sm:mb-8 border-b border-neutral-200 dark:border-neutral-800">
             {(['login', 'signup'] as const).map(t => (
@@ -177,6 +234,7 @@ export default function LoginClient() {
             </svg>
             Continue with Google
           </button>
+          </>)}
         </div>
 
         <p className="text-center text-xs text-neutral-500 dark:text-neutral-400 mt-6">
