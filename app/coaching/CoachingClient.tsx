@@ -79,7 +79,7 @@ const translations: Record<string, {
   tabCritique: string; tabLive: string; tabPack: string
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
-  errSave: string; errFileTooLarge: string; errPickSlot: string; errPickEvent: string; errSlotTaken: string
+  errSave: string; errFileTooLarge: string; errReceiptRead: string; errPickSlot: string; errPickEvent: string; errSlotTaken: string
   slotChosen: string; slotsChosen: string; receiptAttached: string
   stepService: string; stepDetails: string; stepPayment: string; btnBack: string; btnNext: string
   howTitle: string; howSteps: { title: string; desc: string }[]
@@ -145,6 +145,7 @@ const translations: Record<string, {
     successDashboard: 'View my bookings',
     errSave: "Something went wrong and your booking wasn't saved. Please try again, or message me on Facebook.",
     errFileTooLarge: 'File is too large! Please upload an image smaller than 2MB.',
+    errReceiptRead: "Couldn't read that receipt image. Please upload a JPG or PNG screenshot of your payment slip.",
     errPickSlot: 'Please choose a date and start time.',
     errPickEvent: 'Please choose the event you want coaching for.',
     errSlotTaken: 'Sorry, someone just booked that time. Please choose another one. Your receipt is kept.',
@@ -294,6 +295,7 @@ const translations: Record<string, {
     successDashboard: 'ดูการจองของฉัน',
     errSave: 'เกิดข้อผิดพลาด การจองของคุณยังไม่ถูกบันทึก กรุณาลองใหม่อีกครั้ง หรือทักมาทางเพจ Facebook',
     errFileTooLarge: 'ไฟล์มีขนาดใหญ่เกินไป! กรุณาแนบรูปภาพที่มีขนาดไม่เกิน 2MB',
+    errReceiptRead: 'อ่านรูปสลิปนี้ไม่ได้ กรุณาแนบภาพสลิปการโอนเป็นไฟล์ JPG หรือ PNG',
     errPickSlot: 'กรุณาเลือกวันและเวลาเริ่มเรียน',
     errPickEvent: 'กรุณาเลือกประเภทที่ต้องการให้โค้ช',
     errSlotTaken: 'ขออภัย เวลานี้เพิ่งถูกจองไป กรุณาเลือกเวลาอื่น (สลิปที่แนบไว้ยังอยู่)',
@@ -525,6 +527,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false)
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [cachedReceipt, setCachedReceipt] = useState('')
+  const receiptPick = useRef(0)
   const [submitting, setSubmitting] = useState(false)
 
   // UI state
@@ -594,13 +597,22 @@ export default function CoachingClient({ pricing, pricingPreview }: {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null
+    const input = e.target
+    const file = input.files?.[0] ?? null
+    const pick = ++receiptPick.current   // a later pick wins over a slower earlier one
     setReceiptFile(file)
-    if (!file) { setCachedReceipt(''); return }
-    if (file.type.startsWith('image/')) {
-      setCachedReceipt(await compressImage(file, 1000, 0.7))
-    } else {
-      setCachedReceipt(await toBase64(file))
+    setCachedReceipt('')
+    if (!file) return
+    try {
+      const data = file.type.startsWith('image/') ? await compressImage(file, 1000, 0.7) : await toBase64(file)
+      if (pick === receiptPick.current) setCachedReceipt(data)
+    } catch (err) {
+      // e.g. a photo format this browser can't open: say so now, not after Submit.
+      console.error('Receipt could not be read:', err)
+      if (pick !== receiptPick.current) return
+      setReceiptFile(null)
+      input.value = ''
+      showToast(trans.errReceiptRead)
     }
   }
 
@@ -621,10 +633,13 @@ export default function CoachingClient({ pricing, pricingPreview }: {
     e.preventDefault()
     if (submitting) return
 
-    const MAX_SIZE = 2 * 1024 * 1024
-    if (receiptFile && receiptFile.size > MAX_SIZE) { showToast(trans.errFileTooLarge); return }
+    // The photo is shrunk in the browser first, so check what will be sent, not the original
+    // file (phone photos are often over 2 MB but only ~200 KB once shrunk). Same limit as
+    // MAX_RECEIPT_BASE64 in app/api/bookings/route.ts.
     if (!isCritique && eventMissing)                { showToast(trans.errPickEvent); goToStep(2); return }
     if (!isCritique && !slotStart)                  { showToast(trans.errPickSlot); goToStep(2); return }
+    if (!cachedReceipt)                             { showToast(trans.errReceiptRead); return }
+    if (cachedReceipt.length > 3_000_000)           { showToast(trans.errFileTooLarge); return }
     if (!selectedCode || selectedAmount === null) return
 
     setSubmitting(true)
