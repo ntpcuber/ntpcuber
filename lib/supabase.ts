@@ -1,4 +1,20 @@
 import { createClient } from '@supabase/supabase-js'
+import { readAuthLink, type AuthLinkInfo } from '@/lib/auth/recoveryLink'
+
+// Read the email link's #… before the client below reads it and clears it, so
+// /login can tell a password reset link apart from an ordinary sign-in.
+let authLink: AuthLinkInfo | null =
+  typeof window !== 'undefined' ? readAuthLink(window.location.hash) : null
+
+/** What the email link that opened this page said, or null. */
+export function authLinkOnLoad(): AuthLinkInfo | null {
+  return authLink
+}
+
+/** Once the link has been dealt with (e.g. the new password is saved). */
+export function forgetAuthLink(): void {
+  authLink = null
+}
 
 const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -36,6 +52,12 @@ export async function signInWithGoogle() {
     provider: 'google',
     options: { redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/dashboard` },
   })
+  if (error) throw error
+}
+
+/** Sets a new password for the signed-in account (after a password reset link). */
+export async function setNewPassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password })
   if (error) throw error
 }
 
