@@ -66,6 +66,7 @@ const translations: Record<string, {
   services: Service[]
   perksTitle: string; perksDesc: string; perksReturn: Fmt; perksSignIn: string
   returnLabel: string; returnSaved: Fmt; returnTeaser: string; returnTeaserSub: string; returnSignIn: string
+  newHereBadge: string; firstSessionTitle: string; firstSessionPoints: string[]
   packSaving: Fmt; packSavingDesc: string; packSavingDescPromo: Fmt
   promoPill: string; promoHeadline: (single: string, pack: string) => string
   promoSub: (lastDay: string, nextStart: string) => string; promoCta: string; promoBadge: string
@@ -127,6 +128,13 @@ const translations: Record<string, {
     errPriceChanged: p => `Your booking wasn't saved because the price changed to ${p} while you were booking. If you've already paid, message us on Facebook and we'll sort it out.`,
     errNotEligible: "The returning-client rate isn't available for this account. Please choose the regular 1-hour session.",
     returnTeaser: 'Returning Client Rate — Unlocked',
+    newHereBadge: 'New here? Start here',
+    firstSessionTitle: 'Your first session covers:',
+    firstSessionPoints: [
+      'An assessment of your solves',
+      'The points you can improve',
+      'Advice on which session to book next',
+    ],
     returnTeaserSub: 'Available after completing a 1-hr session.',
     returnSignIn: 'Sign in to check eligibility',
     tabCritique: 'Critique', tabLive: 'Live Sessions', tabPack: 'Mastery Pack',
@@ -277,6 +285,13 @@ const translations: Record<string, {
     errPriceChanged: p => `การจองยังไม่ถูกบันทึก เพราะราคาเปลี่ยนเป็น ${p} ระหว่างที่คุณกำลังจอง หากชำระเงินแล้ว กรุณาทักมาทางเพจ Facebook เราจะช่วยดำเนินการให้`,
     errNotEligible: 'บัญชีนี้ยังใช้ราคาลูกค้าเก่าไม่ได้ กรุณาเลือกคลาส 1 ชั่วโมงราคาปกติ',
     returnTeaser: 'ราคาพิเศษสำหรับลูกค้าเก่า',
+    newHereBadge: 'มาครั้งแรก? เริ่มที่นี่',
+    firstSessionTitle: 'เรียนครั้งแรก คลาสนี้จะได้:',
+    firstSessionPoints: [
+      'ประเมินการแก้รูบิกของคุณ',
+      'ชี้จุดที่ควรพัฒนา',
+      'แนะนำว่าควรจองคลาสไหนต่อ',
+    ],
     returnTeaserSub: 'ใช้ได้หลังจากเรียนคลาส 1 ชั่วโมงครบแล้ว',
     returnSignIn: 'เข้าสู่ระบบเพื่อตรวจสอบสิทธิ์',
     tabCritique: 'วิเคราะห์การแก้', tabLive: 'สอนสด', tabPack: 'แพ็กเกจเชี่ยวชาญ',
@@ -945,6 +960,8 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
               const nextPrice = next ? next[s.code] : null
               const showVariant = s.code === 'live_60' && returnEligible
               const showPromoReturnNote = s.code === 'live_60' && promo && !returnRateAvailable
+              // The 30-minute session is the suggested first step for anyone not known to have booked before.
+              const showFirstStep = s.code === 'live_30' && !(isLoggedIn && hasPreviousSession)
 
               return (
                 <div
@@ -954,6 +971,8 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
                       ? 'border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.18)]'
                       : s.popular
                       ? 'border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.2)]'
+                      : showFirstStep
+                      ? 'border-emerald-500/70 shadow-[0_0_20px_rgba(16,185,129,0.15)]'
                       : isMastery
                       ? 'border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.15)]'
                       : 'border-neutral-200 dark:border-neutral-800'
@@ -962,6 +981,11 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
                   {s.popular && (
                     <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-widest py-1 px-3 rounded-full shadow-lg">
                       Most Popular
+                    </div>
+                  )}
+                  {showFirstStep && (
+                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-widest py-1 px-3 rounded-full shadow-lg">
+                      {trans.newHereBadge}
                     </div>
                   )}
                   {isPromo ? (
@@ -984,6 +1008,19 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
                         </li>
                       ))}
                     </ul>
+                    {showFirstStep && (
+                      <div className="mb-6 rounded-xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 p-3 text-sm">
+                        <p className="font-bold text-emerald-700 dark:text-emerald-300 mb-1.5">{trans.firstSessionTitle}</p>
+                        <ul className="space-y-1 text-emerald-800 dark:text-emerald-200">
+                          {trans.firstSessionPoints.map((f, j) => (
+                            <li key={j} className="flex items-start gap-2">
+                              <span aria-hidden="true" className="font-bold">•</span>
+                              <span>{f}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-auto">
