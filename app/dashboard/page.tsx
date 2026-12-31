@@ -12,6 +12,7 @@ import {
   ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
 } from '@/lib/coaching/status'
 import { eventsLabel } from '@/lib/coaching/events'
+import { shownNextSession } from '@/lib/coaching/nextSession'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
@@ -41,6 +42,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
+  // Next scheduled session per booking (null until read, or if it couldn't be read).
+  const [upcoming, setUpcoming] = useState<Record<string, string> | null>(null)
   const [nameSaved, setNameSaved] = useState(false)
   const [resetSent, setResetSent] = useState(false)
 
@@ -67,6 +70,12 @@ export default function DashboardPage() {
       setPurchases(p || [])
       setBookings(b || [])
       setLoading(false)
+
+      // session_at stays on a Mastery Pack's first session, so read the next one.
+      fetch('/api/my-sessions', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .then((d: { next?: Record<string, string> } | null) => { if (d?.next) setUpcoming(d.next) })
+        .catch(() => {})
     })
   }, [])
 
@@ -272,6 +281,7 @@ export default function DashboardPage() {
                 const total = sessionsTotal(b.service)
                 const used = Math.min(b.sessions_used ?? 0, total)
                 const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
+                const nextAt = showSession ? shownNextSession(b.id, b.session_at, upcoming, Date.now()) : null
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -318,13 +328,13 @@ export default function DashboardPage() {
                           </span>
                         </p>
                       )}
-                      {showSession && (b.session_at || b.meet_link ? (
+                      {showSession && (nextAt || b.meet_link ? (
                         <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                          {b.session_at && (
+                          {nextAt && (
                             <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                               <span aria-hidden="true">🗓️ </span>
                               {lang === 'th' ? 'คลาสถัดไป: ' : 'Next session: '}
-                              {fmtSessionTime(b.session_at, lang)}
+                              {fmtSessionTime(nextAt, lang)}
                               <span className="font-normal text-neutral-500">{lang === 'th' ? ' (เวลาไทย)' : ' (Bangkok time)'}</span>
                             </p>
                           )}
