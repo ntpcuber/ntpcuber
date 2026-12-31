@@ -9,7 +9,7 @@ export const COACHING_RULES: SlotRules = {
   // Bangkok time. A session must fit completely inside a window.
   weekly: [
     { weekday: 1, start: '20:00', end: '23:00' },   // Monday
-    { weekday: 5, start: '19:00', end: '23:00' },   // Friday
+    { weekday: 5, start: '20:30', end: '23:00' },   // Friday
     { weekday: 6, start: '14:00', end: '23:00' },   // Saturday
     { weekday: 0, start: '16:00', end: '23:00' },   // Sunday
   ],

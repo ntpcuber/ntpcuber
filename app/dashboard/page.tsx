@@ -13,6 +13,7 @@ import {
 } from '@/lib/coaching/status'
 import { sessionsDone } from '@/lib/reviews/rules'
 import { eventsLabel } from '@/lib/coaching/events'
+import { shownNextSession } from '@/lib/coaching/nextSession'
 
 interface Purchase { course_slug: string; purchased_at: string }
 interface Booking {
@@ -42,6 +43,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
+  // Next scheduled session per booking (null until read, or if it couldn't be read).
+  const [upcoming, setUpcoming] = useState<Record<string, string> | null>(null)
   const [nameSaved, setNameSaved] = useState(false)
   const [resetSent, setResetSent] = useState(false)
   // Sessions already reviewed, as "bookingId:sessionNumber". null = no review buttons
@@ -71,6 +74,12 @@ export default function DashboardPage() {
       setPurchases(p || [])
       setBookings(b || [])
       setLoading(false)
+
+      // session_at stays on a Mastery Pack's first session, so read the next one.
+      fetch('/api/my-sessions', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .then((d: { next?: Record<string, string> } | null) => { if (d?.next) setUpcoming(d.next) })
+        .catch(() => {})
 
       // Which done sessions already have a review (the table is server-only).
       try {
@@ -283,6 +292,7 @@ export default function DashboardPage() {
                 const total = sessionsTotal(b.service)
                 const used = Math.min(b.sessions_used ?? 0, total)
                 const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
+                const nextAt = showSession ? shownNextSession(b.id, b.session_at, upcoming, Date.now()) : null
                 // Sessions done can be reviewed, one review each.
                 const done = reviewed ? sessionsDone(b.status, b.sessions_used, total) : 0
                 return (
@@ -331,13 +341,13 @@ export default function DashboardPage() {
                           </span>
                         </p>
                       )}
-                      {showSession && (b.session_at || b.meet_link ? (
+                      {showSession && (nextAt || b.meet_link ? (
                         <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                          {b.session_at && (
+                          {nextAt && (
                             <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                               <span aria-hidden="true">🗓️ </span>
                               {lang === 'th' ? 'คลาสถัดไป: ' : 'Next session: '}
-                              {fmtSessionTime(b.session_at, lang)}
+                              {fmtSessionTime(nextAt, lang)}
                               <span className="font-normal text-neutral-500">{lang === 'th' ? ' (เวลาไทย)' : ' (Bangkok time)'}</span>
                             </p>
                           )}

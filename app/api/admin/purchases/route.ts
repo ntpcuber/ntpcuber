@@ -2,6 +2,7 @@
 // Admin-only: grant a course to the account that made bookings with a given email.
 import { NextResponse } from 'next/server'
 import { requireAdmin, readJsonObject, jsonError } from '@/lib/server/adminAuth'
+import { emailLikePattern } from '@/lib/auth/emailMatch'
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -25,11 +26,11 @@ export async function POST(req: Request) {
     amount_thb = n
   }
 
-  // Same lookup as before: find the account linked to a booking with this email.
-  const { data: match, error: lookupError } = await admin
-    .from('coaching_bookings')
-    .select('user_id')
-    .eq('email', email)
+  // Find the account linked to a booking with this email. Students type their email
+  // on the booking form, so "Name@Gmail.com" and "name@gmail.com" must both match.
+  const pattern = emailLikePattern(email)
+  const byEmail = admin.from('coaching_bookings').select('user_id')
+  const { data: match, error: lookupError } = await (pattern ? byEmail.ilike('email', pattern) : byEmail.eq('email', email))
     .not('user_id', 'is', null)
     .limit(1)
     .maybeSingle()
