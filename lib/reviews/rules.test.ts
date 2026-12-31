@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  REVIEW_COMMENT_MAX, displayName, isReviewStatus, isReviewToken, parseReviewInput, reviewLinkAction, sessionToRequest, sessionsDone,
+  REVIEW_COMMENT_MAX, displayName, isReviewStatus, isReviewToken, isReviewable, parseReviewInput, reviewLinkAction, reviewableSessions,
+  sessionToRequest, sessionsDone,
 } from './rules.ts'
 
 test('sessions done: completed counts all, pending none, otherwise the counter', () => {
@@ -17,17 +18,33 @@ test('sessions done: completed counts all, pending none, otherwise the counter',
   assert.equal(sessionsDone('ongoing', null, 4), 0)
 })
 
-test('a review is asked for the newest session done, once per save', () => {
-  // Mastery Pack counter + : 2 → 3
-  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'ongoing', used: 3 }, 4), 3)
-  // Last session ticked: the counter also sets Completed
+test('a review is asked once per booking: a pack only after its last session', () => {
+  // Mastery Pack counter + before the end: no email
+  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'ongoing', used: 1 }, 4), null)
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'ongoing', used: 3 }, 4), null)
+  // Last session ticked (the counter also sets Completed): one email, for the whole pack
   assert.equal(sessionToRequest({ status: 'ongoing', used: 3 }, { status: 'completed', used: 4 }, 4), 4)
-  // First session ticked
-  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'ongoing', used: 1 }, 4), 1)
+  // Counter reaches 4 while still Ongoing
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 3 }, { status: 'ongoing', used: 4 }, 4), 4)
+  // Pack set to Completed in the dropdown from 2 done: one email
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'completed', used: 2 }, 4), 4)
   // 1-hour session set to Completed in the dropdown
   assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'completed', used: 0 }, 1), 1)
-  // Pack set to Completed in the dropdown from 2 done: one email, for the last session
-  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'completed', used: 2 }, 4), 4)
+  // 1-hour session counter ticked
+  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'confirmed', used: 1 }, 1), 1)
+})
+
+test('reviewable sessions: one per booking', () => {
+  assert.deepEqual(reviewableSessions('ongoing', 3, 4), [])
+  assert.deepEqual(reviewableSessions('ongoing', 4, 4), [4])
+  assert.deepEqual(reviewableSessions('completed', 1, 4), [4])
+  assert.deepEqual(reviewableSessions('confirmed', 0, 1), [])
+  assert.deepEqual(reviewableSessions('completed', 0, 1), [1])
+  assert.deepEqual(reviewableSessions('pending', 4, 4), [])
+  assert.ok(isReviewable(4, 'completed', 4, 4))
+  assert.ok(!isReviewable(2, 'completed', 4, 4))
+  assert.ok(!isReviewable(4, 'ongoing', 3, 4))
+  assert.ok(isReviewable(1, 'completed', 0, 1))
 })
 
 test('no review is asked when nothing new was done', () => {
@@ -78,19 +95,19 @@ test('review codes and statuses', () => {
   assert.ok(!isReviewStatus('deleted'))
 })
 
-test('send review link: only for done sessions, once per session', () => {
+test('send review link: only for what can be reviewed, once', () => {
   // A finished 1-hour session, never asked
-  assert.equal(reviewLinkAction(1, 1, null), 'send')
-  // Pack with 2 of 4 done: sessions 3 and 4 can't be reviewed yet
-  assert.equal(reviewLinkAction(2, 2, undefined), 'send')
-  assert.equal(reviewLinkAction(3, 2, null), 'not_done')
-  assert.equal(reviewLinkAction(1, 0, null), 'not_done')
-  assert.equal(reviewLinkAction(0, 4, null), 'not_done')
-  assert.equal(reviewLinkAction(1.5, 4, null), 'not_done')
+  assert.equal(reviewLinkAction(1, [1], null), 'send')
+  // A finished pack: only the whole-pack review (saved as session 4)
+  assert.equal(reviewLinkAction(4, [4], undefined), 'send')
+  assert.equal(reviewLinkAction(2, [4], null), 'not_done')
+  // A pack still running: nothing yet
+  assert.equal(reviewLinkAction(4, [], null), 'not_done')
+  assert.equal(reviewLinkAction(1, [], null), 'not_done')
   // Asked before but not written: a new link
-  assert.equal(reviewLinkAction(1, 4, 'requested'), 'resend')
+  assert.equal(reviewLinkAction(1, [1], 'requested'), 'resend')
   // Already written, whatever happened to it
-  assert.equal(reviewLinkAction(1, 4, 'pending'), 'reviewed')
-  assert.equal(reviewLinkAction(1, 4, 'approved'), 'reviewed')
-  assert.equal(reviewLinkAction(1, 4, 'hidden'), 'reviewed')
+  assert.equal(reviewLinkAction(4, [4], 'pending'), 'reviewed')
+  assert.equal(reviewLinkAction(1, [1], 'approved'), 'reviewed')
+  assert.equal(reviewLinkAction(1, [1], 'hidden'), 'reviewed')
 })

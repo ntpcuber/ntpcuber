@@ -26,9 +26,24 @@ export function sessionsDone(status: string, used: number | null | undefined, to
 }
 
 /**
- * The session to ask a review for after an admin save, or null. One email per
- * save, for the newest session done: ticking a pack from 2 to 3 asks about
- * session 3; setting a 1-hour session to Completed asks about session 1.
+ * The sessions a student can review. A one-session booking: session 1, once
+ * it's done. A multi-session pack (Mastery Pack) gets one review for the whole
+ * pack, saved under its last session number, once every session is done.
+ */
+export function reviewableSessions(status: string, used: number | null | undefined, total: number): number[] {
+  return sessionsDone(status, used, total) >= total ? [total] : []
+}
+
+/** Whether this session number is one the student can review now (see reviewableSessions). */
+export function isReviewable(sessionNumber: number, status: string, used: number | null | undefined, total: number): boolean {
+  return reviewableSessions(status, used, total).includes(sessionNumber)
+}
+
+/**
+ * The session to ask a review for after an admin save, or null. One email
+ * per booking: setting a 1-hour session to Completed asks about session 1;
+ * a pack is asked once, when its last session is done (the counter reaches
+ * 4, or the pack is set to Completed), never for the sessions before.
  */
 export function sessionToRequest(
   before: { status: string; used: number | null | undefined },
@@ -36,9 +51,10 @@ export function sessionToRequest(
   total: number,
 ): number | null {
   if (after.status === 'cancelled') return null
-  const was = sessionsDone(before.status, before.used, total)
-  const now = sessionsDone(after.status, after.used, total)
-  return now > was ? now : null
+  const was = reviewableSessions(before.status, before.used, total)
+  const now = reviewableSessions(after.status, after.used, total)
+  const fresh = now.filter(n => !was.includes(n))
+  return fresh.length ? fresh[fresh.length - 1] : null
 }
 
 /**
@@ -87,7 +103,7 @@ export function isReviewToken(v: unknown): v is string {
 
 /**
  * What admin's "Send review link" can do for one session of a booking:
- * - 'not_done': the session isn't done yet, so it can't be reviewed
+ * - 'not_done': can't be reviewed yet (a pack is reviewed once, after its last session)
  * - 'send':     never asked, never reviewed: save a request and email the link
  * - 'resend':   asked but not written yet: email a new link (the old one stops working)
  * - 'reviewed': already written (waiting, on the site or hidden): nothing to send
@@ -95,9 +111,9 @@ export function isReviewToken(v: unknown): v is string {
 export type ReviewLinkAction = 'not_done' | 'send' | 'resend' | 'reviewed'
 
 export function reviewLinkAction(
-  sessionNumber: number, done: number, existing: ReviewStatus | null | undefined,
+  sessionNumber: number, reviewable: number[], existing: ReviewStatus | null | undefined,
 ): ReviewLinkAction {
-  if (!Number.isInteger(sessionNumber) || sessionNumber < 1 || sessionNumber > done) return 'not_done'
+  if (!reviewable.includes(sessionNumber)) return 'not_done'
   if (!existing) return 'send'
   return existing === 'requested' ? 'resend' : 'reviewed'
 }

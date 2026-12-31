@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient, readJsonObject, UUID_RE } from '@/lib/server/adminAuth'
 import { hashReviewToken, isReviewsMissing } from '@/lib/server/reviews'
 import { sessionsTotal } from '@/lib/coaching/status'
-import { displayName, isReviewToken, parseReviewInput, sessionsDone } from '@/lib/reviews/rules'
+import { displayName, isReviewToken, isReviewable, parseReviewInput } from '@/lib/reviews/rules'
 
 type Target = {
   bookingId: string
@@ -78,7 +78,7 @@ async function findTarget(
   if (bookingError) return { error: fail('server', 500) }
   if (!booking || booking.user_id !== userId) return { error: fail('not_found', 404) }
   const total = sessionsTotal(booking.service)
-  if (session > sessionsDone(booking.status, booking.sessions_used, total)) return { error: fail('not_done', 409) }
+  if (!isReviewable(session, booking.status, booking.sessions_used, total)) return { error: fail('not_done', 409) }
 
   const { data: row, error, status } = await admin
     .from('session_reviews')

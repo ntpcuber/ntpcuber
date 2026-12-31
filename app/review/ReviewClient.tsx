@@ -27,8 +27,8 @@ const ERRORS: Record<string, Record<Lang, string>> = {
     th: 'คุณรีวิวคลาสนี้ไปแล้ว ขอบคุณมากครับ!',
   },
   not_done: {
-    en: 'This session can be reviewed once it’s done.',
-    th: 'รีวิวคลาสนี้ได้หลังจากเรียนเสร็จแล้ว',
+    en: 'This can be reviewed once it’s done. A Mastery Pack is reviewed once, after its last session.',
+    th: 'รีวิวได้หลังจากเรียนเสร็จแล้ว คอร์ส Mastery Pack รีวิวครั้งเดียวหลังเรียนครบทุกครั้ง',
   },
   not_found: {
     en: 'We couldn’t find this session.',
@@ -192,16 +192,23 @@ export default function ReviewClient({ token, bookingId, session }: {
       </div>
     )
   } else {
-    const sessionLine = info.sessionsTotal > 1
-      ? t(` · session ${info.sessionNumber} of ${info.sessionsTotal}`, ` · ครั้งที่ ${info.sessionNumber} จาก ${info.sessionsTotal}`)
-      : ''
+    // A pack is reviewed as a whole (saved under its last session). Links
+    // for a single session of a pack, sent before that change, still work.
+    const wholePack = info.sessionsTotal > 1 && info.sessionNumber === info.sessionsTotal
+    const sessionLine = wholePack
+      ? t(' · whole pack', ' · ทั้งคอร์ส')
+      : info.sessionsTotal > 1
+        ? t(` · session ${info.sessionNumber} of ${info.sessionsTotal}`, ` · ครั้งที่ ${info.sessionNumber} จาก ${info.sessionsTotal}`)
+        : ''
     body = (
       <form onSubmit={submit} noValidate>
         <p className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-2">
           {t('Session review', 'รีวิวคลาสเรียน')}
         </p>
         <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-white mb-1">
-          {t('How was your session?', 'คลาสเรียนเป็นอย่างไรบ้าง?')}
+          {wholePack
+            ? t('How was your pack?', 'คอร์สนี้เป็นอย่างไรบ้าง?')
+            : t('How was your session?', 'คลาสเรียนเป็นอย่างไรบ้าง?')}
         </h1>
         <p className="text-sm text-neutral-500 mb-7 break-words">{info.service}{sessionLine}</p>
 
