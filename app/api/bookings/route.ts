@@ -8,7 +8,7 @@ import { resolvePricingDate } from '@/lib/server/pricingDate'
 import { PAID_STATUSES, mapsLink } from '@/lib/coaching/status'
 import { isLatLng, travelFee } from '@/lib/server/onsite'
 import {
-  SERVICE_NAME_EN, acceptedAmounts, isCritique, isOnsite, isOnsiteHours, isServiceCode, onsiteSessionFee, priceAt, type OnsiteHours,
+  SERVICE_NAME_EN, acceptedAmounts, isCritique, isOnsite, isOnsiteDay, isOnsiteHours, isServiceCode, onsiteSessionFee, priceAt, type OnsiteHours,
 } from '@/lib/coaching/pricing'
 
 const WCA_EVENTS = ['3x3','2x2','4x4','5x5','6x6','7x7','OH (One-Handed)','Skewb','Pyraminx','Square-1','Megaminx']
@@ -81,6 +81,10 @@ export async function POST(req: Request) {
       return jsonError('Please choose at least one day', 400)
     }
     availableDays = [...new Set(days as string[])]
+    // Onsite sessions are on weekends only.
+    if (isOnsite(code) && !availableDays.every(isOnsiteDay)) {
+      return jsonError('Onsite sessions are on Saturdays and Sundays only', 400)
+    }
 
     preferredTime = str(body.preferredTime, 5)
     secondaryTime = str(body.secondaryTime, 5)

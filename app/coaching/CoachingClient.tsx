@@ -9,7 +9,7 @@ import TestimonialsStack from '@/components/TestimonialsStack'
 import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { FB_MESSENGER_URL } from '@/lib/contact'
-import { formatBaht, isCritique as isCritiqueCode, isOnsite as isOnsiteCode, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
+import { formatBaht, isCritique as isCritiqueCode, isOnsite as isOnsiteCode, isOnsiteDay, type PricingSnapshot, type ServiceCode } from '@/lib/coaching/pricing'
 import OnsiteLocation, { EMPTY_ONSITE, onsiteReady, type OnsiteState } from './OnsiteLocation'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ const translations: Record<string, {
   errPriceChanged: Fmt; errNotEligible: string
   errOutOfRange: string; errOnsiteUnavailable: string; errPickLocation: string
   tabCritique: string; tabLive: string; tabPack: string; tabOnsite: string
-  perHour: string; onsiteTravelNote: string; onsiteCancel: string; onsiteBadge: string
+  perHour: string; onsiteDaysNote: string; onsiteTravelNote: string; onsiteCancel: string; onsiteBadge: string
   sampleTitle: string; sampleDesc: string; sampleBullets: string[]; sampleVideoTitle: string
   successTitle: string; successBody: string; successAgain: string; successDashboard: string
   errSave: string; errFileTooLarge: string; errPickDay: string; errSameTime: string
@@ -140,6 +140,7 @@ const translations: Record<string, {
     errPickLocation: 'Please choose the session length and location, and wait for your price.',
     tabCritique: 'Critique', tabLive: 'Live Sessions', tabPack: 'Mastery Pack', tabOnsite: 'Onsite',
     perHour: '/ hr',
+    onsiteDaysNote: 'Onsite sessions are on Saturdays and Sundays only.',
     onsiteTravelNote: '+ travel fee. Your final price shows after you enter the location.',
     onsiteCancel: 'Late cancellation (less than 24 hours before the session): only the session fee is refunded. The travel fee is not refunded.',
     onsiteBadge: 'Online & Onsite Sessions Available',
@@ -176,7 +177,7 @@ const translations: Record<string, {
       { q: 'Can I reschedule?', a: 'Yes. Please ask to reschedule at least 24 hours before your session. If something comes up on either side, we can move it to another time.' },
       { q: 'How long does a critique take?', a: 'A written critique is delivered within 5 days, and a video critique in about 7 days. Both are sent back by email.' },
       { q: 'Does the Mastery Pack expire?', a: "No. The pack is built around a 4-week plan, but there's no deadline. If something comes up on either side, we can reschedule.", packExpiry: true },
-      { q: 'How do onsite sessions work?', a: "We come to you: your home or condo, or a public place such as a mall or café. For a public place, tell us the mall or building it's in. The price is per hour plus a travel fee for your area, and you see the final price after entering the location. If you cancel less than 24 hours before, only the session fee is refunded, not the travel fee.", onsiteOnly: true },
+      { q: 'How do onsite sessions work?', a: "We come to you on Saturdays and Sundays: your home or condo, or a public place such as a mall or café. For a public place, tell us the mall or building it's in. The price is per hour plus a travel fee for your area, and you see the final price after entering the location. If you cancel less than 24 hours before, only the session fee is refunded, not the travel fee.", onsiteOnly: true },
       { q: 'Who are the sessions for?', a: 'Anyone who wants to improve their cubing and get advice that helps boost their progress. Sessions are usually in Thai, and we can coach in English too.' },
     ],
     faqMore: 'Still have a question?',
@@ -240,7 +241,7 @@ const translations: Record<string, {
         desc: [
           'In-person coaching at your place or a public place',
           'Hands-on fixes to grip, turning and ergonomics',
-          '1, 1.5 or 2 hours',
+          'Saturdays and Sundays, 1, 1.5 or 2 hours',
         ],
       },
       {
@@ -302,6 +303,7 @@ const translations: Record<string, {
     errPickLocation: 'กรุณาเลือกระยะเวลาและสถานที่เรียน แล้วรอให้ระบบแสดงราคา',
     tabCritique: 'วิเคราะห์การแก้', tabLive: 'สอนสด', tabPack: 'แพ็กเกจเชี่ยวชาญ', tabOnsite: 'นอกสถานที่',
     perHour: '/ ชม.',
+    onsiteDaysNote: 'คลาสนอกสถานที่เปิดสอนเฉพาะวันเสาร์และวันอาทิตย์',
     onsiteTravelNote: '+ ค่าเดินทาง ราคาสุทธิจะแสดงหลังจากระบุสถานที่เรียน',
     onsiteCancel: 'ยกเลิกน้อยกว่า 24 ชั่วโมงก่อนเวลาเรียน: คืนเงินเฉพาะค่าเรียน ไม่คืนค่าเดินทาง',
     onsiteBadge: 'เปิดสอนทั้งออนไลน์และนอกสถานที่',
@@ -338,7 +340,7 @@ const translations: Record<string, {
       { q: 'เลื่อนเวลาเรียนได้ไหม?', a: 'ได้ครับ กรุณาแจ้งขอเลื่อนล่วงหน้าอย่างน้อย 24 ชั่วโมงก่อนเวลาเรียน และหากมีเหตุจำเป็นไม่ว่าฝ่ายใด เราสามารถนัดเวลาใหม่ได้' },
       { q: 'วิเคราะห์การแก้ใช้เวลานานแค่ไหน?', a: 'แบบเขียนใช้เวลาไม่เกิน 5 วัน แบบวิดีโอประมาณ 7 วัน ส่งกลับทางอีเมลทั้งสองแบบ' },
       { q: 'แพ็กเกจเชี่ยวชาญมีวันหมดอายุไหม?', a: 'ไม่มีครับ แพ็กเกจออกแบบเป็นแผน 4 สัปดาห์ แต่ไม่มีกำหนดหมดอายุ หากมีเหตุจำเป็นไม่ว่าฝ่ายใด สามารถเลื่อนนัดได้', packExpiry: true },
-      { q: 'คลาสนอกสถานที่เป็นอย่างไร?', a: 'โค้ชเดินทางไปสอนถึงที่ ทั้งบ้าน คอนโด หรือสถานที่สาธารณะ เช่น ห้างหรือคาเฟ่ หากเป็นสถานที่สาธารณะ กรุณาระบุชื่อห้างหรืออาคาร ราคาคิดเป็นรายชั่วโมงบวกค่าเดินทางตามพื้นที่ และจะแสดงราคาสุทธิหลังระบุสถานที่ หากยกเลิกน้อยกว่า 24 ชั่วโมงก่อนเวลาเรียน จะคืนเงินเฉพาะค่าเรียน ไม่คืนค่าเดินทาง', onsiteOnly: true },
+      { q: 'คลาสนอกสถานที่เป็นอย่างไร?', a: 'โค้ชเดินทางไปสอนถึงที่ในวันเสาร์และวันอาทิตย์ ทั้งบ้าน คอนโด หรือสถานที่สาธารณะ เช่น ห้างหรือคาเฟ่ หากเป็นสถานที่สาธารณะ กรุณาระบุชื่อห้างหรืออาคาร ราคาคิดเป็นรายชั่วโมงบวกค่าเดินทางตามพื้นที่ และจะแสดงราคาสุทธิหลังระบุสถานที่ หากยกเลิกน้อยกว่า 24 ชั่วโมงก่อนเวลาเรียน จะคืนเงินเฉพาะค่าเรียน ไม่คืนค่าเดินทาง', onsiteOnly: true },
       { q: 'เหมาะกับใคร?', a: 'เหมาะกับทุกคนที่อยากพัฒนาการแก้รูบิกและต้องการคำแนะนำที่ช่วยให้ก้าวหน้าเร็วขึ้น โดยปกติสอนเป็นภาษาไทย และเราสามารถสอนเป็นภาษาอังกฤษได้เช่นกัน' },
     ],
     faqMore: 'ยังมีคำถามอีกไหม?',
@@ -402,7 +404,7 @@ const translations: Record<string, {
         desc: [
           'โค้ชไปสอนถึงที่พักของคุณ หรือสถานที่สาธารณะ',
           'ปรับท่าจับ การหมุน และความคล่องตัวแบบตัวต่อตัว',
-          'เลือกได้ 1, 1.5 หรือ 2 ชั่วโมง',
+          'เสาร์และอาทิตย์ เลือกได้ 1, 1.5 หรือ 2 ชั่วโมง',
         ],
       },
       {
@@ -596,6 +598,9 @@ export default function CoachingClient({ pricing, pricingPreview, onsiteAvailabl
     : isOnsite ? (onsite.quote.status === 'ok' ? onsite.quote.total : null)
     : prices[selectedCode]
   const qrSrc = selectedAmount ? `https://promptpay.io/0868545948/${selectedAmount}.png` : '/image/qr_payment.jpeg'
+
+  // Days the student can pick: onsite is weekends only
+  const dayOptions = isOnsite ? DAYS.filter(d => isOnsiteDay(d.value)) : DAYS
 
   // Time options
   const hasWeekend = selectedDays.some(d => d === 'Sat' || d === 'Sun')
@@ -1260,7 +1265,7 @@ export default function CoachingClient({ pricing, pricingPreview, onsiteAvailabl
                       {lang === 'th' ? '📅 วันที่สะดวก (กรุณาเลือกอย่างน้อย 1 วัน)' : '📅 Available Day (select all that applies)'}
                     </label>
                     <div className={`flex flex-wrap gap-3 rounded-2xl ${daysError ? 'ring-2 ring-red-500/60 p-2 -m-2' : ''}`}>
-                      {DAYS.map(day => (
+                      {dayOptions.map(day => (
                         <label key={day.value} className="cursor-pointer">
                           <input
                             type="checkbox"
@@ -1280,6 +1285,9 @@ export default function CoachingClient({ pricing, pricingPreview, onsiteAvailabl
                         </label>
                       ))}
                     </div>
+                    {isOnsite && (
+                      <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">{trans.onsiteDaysNote}</p>
+                    )}
                     {daysError && (
                       <p className="mt-3 text-sm text-red-500 dark:text-red-400">{trans.errPickDay}</p>
                     )}

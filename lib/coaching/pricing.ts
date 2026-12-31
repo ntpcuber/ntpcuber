@@ -35,6 +35,13 @@ export function isOnsite(code: ServiceCode) {
 export const ONSITE_HOURS = [1, 1.5, 2] as const
 export type OnsiteHours = typeof ONSITE_HOURS[number]
 
+/** Days an onsite session can be on: weekends only. */
+export const ONSITE_DAYS = ['Sat', 'Sun'] as const
+
+export function isOnsiteDay(v: unknown): boolean {
+  return typeof v === 'string' && (ONSITE_DAYS as readonly string[]).includes(v)
+}
+
 export function isOnsiteHours(v: unknown): v is OnsiteHours {
   return typeof v === 'number' && (ONSITE_HOURS as readonly number[]).includes(v)
 }
