@@ -10,7 +10,7 @@ import { getAdminClient } from './adminAuth'
 import { callAppsScript, calendarEnabled } from './appsScript'
 import { isMissingTable } from './sessions'
 import { sessionsTotal } from '@/lib/coaching/status'
-import { displayName, isReviewStatus, reviewLinkAction, sessionsDone } from '@/lib/reviews/rules'
+import { displayName, isReviewStatus, reviewLinkAction, reviewableSessions } from '@/lib/reviews/rules'
 import fallbackTestimonials, { type Testimonial } from '@/lib/testimonials'
 
 /**
@@ -143,10 +143,14 @@ export async function sendReviewLinkForSession(
     return { ok: false, error: rowError.message, status: 500 }
   }
 
-  const done = sessionsDone(booking.status, booking.sessions_used, sessionsTotal(booking.service))
+  const total = sessionsTotal(booking.service)
+  const reviewable = reviewableSessions(booking.status, booking.sessions_used, total)
   const existing = row && isReviewStatus(row.status) ? row.status : null
-  const action = reviewLinkAction(sessionNumber, done, existing)
-  if (action === 'not_done') return { ok: false, error: `Session ${sessionNumber} isn\u2019t marked done yet`, status: 409 }
+  const action = reviewLinkAction(sessionNumber, reviewable, existing)
+  if (action === 'not_done') {
+    const why = total > 1 ? 'A pack is reviewed once, after all its sessions are done' : 'This session isn\u2019t marked done yet'
+    return { ok: false, error: why, status: 409 }
+  }
   if (action === 'reviewed') return { ok: false, error: 'This session has already been reviewed', status: 409 }
   if (action === 'resend' && row) {
     return resendReviewRequest(admin, row.id, origin)

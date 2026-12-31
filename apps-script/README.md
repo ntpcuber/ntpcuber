@@ -12,7 +12,7 @@ It handles four requests from the website (`lib/server/appsScript.ts`):
 | `confirm` | a live booking is set to Confirmed in admin | Calendar event + Meet link, student invited, "session confirmed" emails |
 | `reschedule` | a confirmed session's time changes | moves the event, "time changed" emails |
 | `cancel` | a booking is cancelled | deletes the event, "cancelled" emails |
-| `review` | a session is marked done in admin (the Sessions done counter goes up, or a booking is set to Completed) | "how was your session?" email with a one-time review link |
+| `review` | a booking is finished in admin: a 1-hour session marked done, or a Mastery Pack's last session (one email per pack) | "how was your session?" email with a one-time review link |
 
 The website only sends `confirm` / `reschedule` / `cancel` / `review` when
 `GOOGLE_SCRIPT_SECRET` is set in Vercel.

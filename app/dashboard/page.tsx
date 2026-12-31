@@ -11,7 +11,7 @@ import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 import {
   ACTIVE_STATUSES, OPEN_STATUSES, fmtSessionTime, isBookingStatus, isLiveService, sessionsTotal,
 } from '@/lib/coaching/status'
-import { sessionsDone } from '@/lib/reviews/rules'
+import { reviewableSessions } from '@/lib/reviews/rules'
 import { eventsLabel } from '@/lib/coaching/events'
 import { shownNextSession } from '@/lib/coaching/nextSession'
 
@@ -293,8 +293,8 @@ export default function DashboardPage() {
                 const used = Math.min(b.sessions_used ?? 0, total)
                 const showProgress = total > 1 && status !== 'cancelled' && status !== 'pending'
                 const nextAt = showSession ? shownNextSession(b.id, b.session_at, upcoming, Date.now()) : null
-                // Sessions done can be reviewed, one review each.
-                const done = reviewed ? sessionsDone(b.status, b.sessions_used, total) : 0
+                // One review per booking: a pack once all its sessions are done.
+                const reviewable = reviewed ? reviewableSessions(b.status, b.sessions_used, total) : []
                 return (
                   <div key={b.id} className="bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="w-10 h-10 shrink-0 bg-indigo-100 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl flex items-center justify-center text-lg">🎯</div>
@@ -363,20 +363,18 @@ export default function DashboardPage() {
                           {lang === 'th' ? 'ลิงก์เข้าคลาสจะแสดงที่นี่เมื่อนัดเวลาแล้ว' : 'Your session link will appear here once it’s scheduled.'}
                         </p>
                       ))}
-                      {done > 0 && (
+                      {reviewable.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {Array.from({ length: done }, (_, i) => i + 1).map(n => {
-                            const label = total > 1
-                              ? (lang === 'th' ? `ครั้งที่ ${n}` : `session ${n}`)
-                              : ''
+                          {reviewable.map(n => {
+                            const pack = total > 1
                             return reviewed?.has(`${b.id}:${n}`) ? (
                               <span key={n} className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400 px-3 py-1.5 rounded-xl border border-green-500/30 bg-green-500/10">
-                                ✓ {lang === 'th' ? `รีวิวแล้ว${label ? ` ${label}` : ''}` : `Reviewed${label ? ` ${label}` : ''}`}
+                                ✓ {lang === 'th' ? (pack ? 'รีวิวคอร์สแล้ว' : 'รีวิวแล้ว') : (pack ? 'Pack reviewed' : 'Reviewed')}
                               </span>
                             ) : (
                               <Link key={n} href={`/review?booking=${b.id}&session=${n}`}
                                 className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl border border-amber-400/50 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200 dark:hover:bg-amber-400/20 transition">
-                                ★ {lang === 'th' ? `เขียนรีวิว${label ? ` ${label}` : ''}` : `Leave a review${label ? ` for ${label}` : ''}`}
+                                ★ {lang === 'th' ? (pack ? 'เขียนรีวิวคอร์สนี้' : 'เขียนรีวิว') : (pack ? 'Leave a review for your pack' : 'Leave a review')}
                               </Link>
                             )
                           })}
