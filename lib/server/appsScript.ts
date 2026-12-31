@@ -1,9 +1,9 @@
 // lib/server/appsScript.ts
 // Talks to the Google Apps Script web app (apps-script/Code.gs): booking
-// emails and the sheet, and Calendar events with Meet links.
+// emails and the sheet, Calendar events with Meet links, and review requests.
 import 'server-only'
 
-export type ScriptAction = 'booking' | 'confirm' | 'reschedule' | 'cancel'
+export type ScriptAction = 'booking' | 'confirm' | 'reschedule' | 'cancel' | 'review'
 
 export interface ScriptReply {
   ok: boolean

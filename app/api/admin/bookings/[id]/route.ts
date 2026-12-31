@@ -1,6 +1,8 @@
 // app/api/admin/bookings/[id]/route.ts
 // Admin-only: update a coaching booking's status, Meet link, session time
 // and sessions-used counter. Send any subset of those fields.
+// When a save marks another session done (the counter goes up, or the status
+// becomes Completed), the student is emailed a link to review that session.
 import { NextResponse } from 'next/server'
 import { requireAdmin, readJsonObject, jsonError, UUID_RE } from '@/lib/server/adminAuth'
 import {
@@ -9,6 +11,8 @@ import {
 import { sessionMinutes } from '@/lib/coaching/availability'
 import { isMissingTable, isOverlap } from '@/lib/server/sessions'
 import { syncCalendar } from '@/lib/server/calendarSync'
+import { requestReview } from '@/lib/server/reviews'
+import { sessionToRequest } from '@/lib/reviews/rules'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const RETURN_COLUMNS = 'id, status, meet_link, session_at, sessions_used'
@@ -93,6 +97,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   if (Object.keys(update).length === 0) return jsonError('Nothing to update', 400)
 
+  // Before the save: to tell whether it marks a new session done (review email).
+  const { data: before, error: beforeError } = await admin
+    .from('coaching_bookings')
+    .select('name, email, service, status, sessions_used')
+    .eq('id', id)
+    .maybeSingle()
+  if (beforeError) return jsonError(beforeError.message, 500)
+  if (!before) return jsonError('Booking not found', 404)
+
   // Keep the calendar (coaching_sessions) in step with the session time,
   // before saving the booking, so a clash leaves nothing half-changed.
   if ('session_at' in update && update.status !== 'cancelled') {
@@ -120,6 +133,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (cancelError && !isMissingTable(cancelError)) console.error('Freeing slots failed for booking', id, cancelError)
   }
 
+  // Review request: a failure never undoes the save; the admin page shows it,
+  // and the Reviews tab can send the email again.
+  let reviewError: string | undefined
+  const total = sessionsTotal(before.service)
+  const reviewSession = sessionToRequest(
+    { status: before.status, used: before.sessions_used },
+    { status: data.status, used: data.sessions_used },
+    total,
+  )
+  if (reviewSession !== null) {
+    const review = await requestReview(admin, { id, name: before.name, email: before.email, service: before.service },
+      reviewSession, new URL(req.url).origin)
+    if (!review.ok) {
+      reviewError = review.error
+      console.error('Review request failed for booking', id, review.error)
+    }
+  }
+
   // Calendar: create, move or delete events (and send the emails). A failure
   // never undoes the save; the admin page shows it and offers Retry.
   if ('status' in update || 'session_at' in update) {
@@ -129,9 +160,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       ...data,
       meet_link: calendar.meetLink !== undefined ? calendar.meetLink : data.meet_link,
       calendar_error: calendar.ok ? undefined : calendar.error,
+      review_error: reviewError,
     })
   }
-  return NextResponse.json(data)
+  return NextResponse.json({ ...data, review_error: reviewError })
 }
 
 /**

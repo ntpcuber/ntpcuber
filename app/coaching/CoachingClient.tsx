@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useLang } from '@/context/LanguageContext'
 import { supabase, getUser } from '@/lib/supabase'
 import Link from 'next/link'
-import testimonials from '@/lib/testimonials'
+import type { Testimonial } from '@/lib/testimonials'
 import TestimonialsStack from '@/components/TestimonialsStack'
 import YouTubeLite from '@/components/YouTubeLite'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
@@ -490,9 +490,10 @@ function ProgressBar({ mode, currentStep, labels: l }: ProgressBarProps) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-export default function CoachingClient({ pricing, pricingPreview }: {
+export default function CoachingClient({ pricing, pricingPreview, testimonials }: {
   pricing: PricingSnapshot
   pricingPreview: string | null   // set only on preview/local builds via ?pricingDate=
+  testimonials: Testimonial[]     // approved reviews (lib/server/reviews.ts)
 }) {
   const { lang } = useLang()
   const trans = translations[lang]
@@ -796,6 +797,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
       </section>
 
       {/* ── Testimonials ── */}
+      {testimonials.length > 0 && (
       <section id="testimonials" className="py-24 px-6">
         <div className="max-w-6xl mx-auto">
           <h2 className="reveal text-3xl font-bold mb-12 text-center">
@@ -806,6 +808,7 @@ export default function CoachingClient({ pricing, pricingPreview }: {
           </div>
         </div>
       </section>
+      )}
 
       {/* ── Sign-in perks banner (logged-out only) ── */}
       {!isLoggedIn && (

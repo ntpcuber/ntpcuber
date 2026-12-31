@@ -1,0 +1,79 @@
+// Run with `npm test` (Node's built-in test runner).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  REVIEW_COMMENT_MAX, displayName, isReviewStatus, isReviewToken, parseReviewInput, sessionToRequest, sessionsDone,
+} from './rules.ts'
+
+test('sessions done: completed counts all, pending none, otherwise the counter', () => {
+  assert.equal(sessionsDone('completed', 0, 1), 1)
+  assert.equal(sessionsDone('completed', 2, 4), 4)
+  assert.equal(sessionsDone('pending', 3, 4), 0)
+  assert.equal(sessionsDone('ongoing', 2, 4), 2)
+  assert.equal(sessionsDone('confirmed', 0, 1), 0)
+  assert.equal(sessionsDone('cancelled', 2, 4), 2)
+  assert.equal(sessionsDone('ongoing', 9, 4), 4)
+  assert.equal(sessionsDone('ongoing', -1, 4), 0)
+  assert.equal(sessionsDone('ongoing', null, 4), 0)
+})
+
+test('a review is asked for the newest session done, once per save', () => {
+  // Mastery Pack counter + : 2 → 3
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'ongoing', used: 3 }, 4), 3)
+  // Last session ticked: the counter also sets Completed
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 3 }, { status: 'completed', used: 4 }, 4), 4)
+  // First session ticked
+  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'ongoing', used: 1 }, 4), 1)
+  // 1-hour session set to Completed in the dropdown
+  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'completed', used: 0 }, 1), 1)
+  // Pack set to Completed in the dropdown from 2 done: one email, for the last session
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 2 }, { status: 'completed', used: 2 }, 4), 4)
+})
+
+test('no review is asked when nothing new was done', () => {
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 3 }, { status: 'ongoing', used: 2 }, 4), null)
+  assert.equal(sessionToRequest({ status: 'completed', used: 0 }, { status: 'completed', used: 0 }, 1), null)
+  assert.equal(sessionToRequest({ status: 'pending', used: 0 }, { status: 'confirmed', used: 0 }, 1), null)
+  assert.equal(sessionToRequest({ status: 'confirmed', used: 0 }, { status: 'cancelled', used: 0 }, 1), null)
+  assert.equal(sessionToRequest({ status: 'completed', used: 4 }, { status: 'ongoing', used: 3 }, 4), null)
+  // Completed → cancelled must not ask
+  assert.equal(sessionToRequest({ status: 'ongoing', used: 1 }, { status: 'cancelled', used: 1 }, 4), null)
+})
+
+test('display names: first name and last initial', () => {
+  assert.equal(displayName('Pornpat Wongsawat'), 'Pornpat W.')
+  assert.equal(displayName('  achira   sukjai '), 'achira S.')
+  assert.equal(displayName('Naboon'), 'Naboon')
+  assert.equal(displayName('Mary Anne Smith'), 'Mary S.')
+  assert.equal(displayName('พรพัฒน์ วงศ์สวัสดิ์'), 'พรพัฒน์ ว.')
+  assert.equal(displayName('สมชาย เกียรติศักดิ์'), 'สมชาย ก.')
+  assert.equal(displayName(''), '')
+  assert.equal(displayName(null), '')
+})
+
+test('a valid review is cleaned up', () => {
+  const r = parseReviewInput({ rating: 5, comment: '  Great session!\r\n\r\n\r\nThanks a lot  ', showName: true })
+  assert.deepEqual(r, { ok: true, review: { rating: 5, comment: 'Great session!\n\nThanks a lot', showName: true } })
+  const th = parseReviewInput({ rating: 4, comment: 'สอนเข้าใจง่ายมากครับ', showName: false })
+  assert.equal(th.ok, true)
+})
+
+test('bad reviews are refused with the reason', () => {
+  assert.deepEqual(parseReviewInput({ rating: 0, comment: 'Great session!', showName: true }), { ok: false, error: 'rating' })
+  assert.deepEqual(parseReviewInput({ rating: 4.5, comment: 'Great session!', showName: true }), { ok: false, error: 'rating' })
+  assert.deepEqual(parseReviewInput({ rating: '5', comment: 'Great session!', showName: true }), { ok: false, error: 'rating' })
+  assert.deepEqual(parseReviewInput({ rating: 5, comment: 'Good', showName: true }), { ok: false, error: 'comment_short' })
+  assert.deepEqual(parseReviewInput({ rating: 5, showName: true }), { ok: false, error: 'comment_short' })
+  assert.deepEqual(parseReviewInput({ rating: 5, comment: 'x'.repeat(REVIEW_COMMENT_MAX + 1), showName: true }), { ok: false, error: 'comment_long' })
+  assert.deepEqual(parseReviewInput({ rating: 5, comment: 'Great session!' }), { ok: false, error: 'show_name' })
+})
+
+test('review codes and statuses', () => {
+  assert.ok(isReviewToken('abcdefghijklmnopqrstuvwxyz012345'))
+  assert.ok(isReviewToken('ABCD_EFGH-ijklmnopqrstuvwxyz0123'))
+  assert.ok(!isReviewToken('short'))
+  assert.ok(!isReviewToken('abcdefghijklmnopqrstuvwxyz01234/'))
+  assert.ok(!isReviewToken(null))
+  assert.ok(isReviewStatus('approved'))
+  assert.ok(!isReviewStatus('deleted'))
+})

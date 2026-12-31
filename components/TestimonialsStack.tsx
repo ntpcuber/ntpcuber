@@ -24,20 +24,25 @@ const CARD_CLASS =
   'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 shadow-sm dark:shadow-none flex flex-col'
 
 function CardContent({ t, lang }: { t: Testimonial; lang: string }) {
-  const initials = t.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+  const name = t.anonymous || !t.name
+    ? (lang === 'th' ? 'ผู้เรียน NTP Cuber' : 'NTP Cuber student')
+    : t.name
+  const initials = t.anonymous || !t.name
+    ? '★'
+    : t.name.split(/\s+/).filter(Boolean).map(w => [...w][0]).join('').slice(0, 2).toUpperCase()
   const quote = lang === 'th' && t.quoteTh ? t.quoteTh : t.quoteEn
   return (
     <>
       <StarRating rating={t.rating} />
       <p className="text-neutral-700 dark:text-neutral-300 text-sm leading-relaxed mb-6 flex-1">
-        &ldquo;{quote}&rdquo;
+        &ldquo;<span className="whitespace-pre-line">{quote}</span>&rdquo;
       </p>
       <div className="flex items-center gap-3 pt-4 border-t border-neutral-200 dark:border-neutral-800">
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-xs font-black text-white shrink-0">
           {initials}
         </div>
         <div className="min-w-0">
-          <p className="font-bold text-neutral-900 dark:text-white text-sm truncate">{t.name}</p>
+          <p className="font-bold text-neutral-900 dark:text-white text-sm truncate">{name}</p>
           <p className="text-xs text-neutral-500 break-words">{t.service}</p>
         </div>
       </div>
