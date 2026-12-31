@@ -10,7 +10,7 @@ import { getAdminClient } from './adminAuth'
 import { callAppsScript, calendarEnabled } from './appsScript'
 import { isMissingTable } from './sessions'
 import { sessionsTotal } from '@/lib/coaching/status'
-import { displayName } from '@/lib/reviews/rules'
+import { displayName, isReviewStatus, reviewLinkAction, sessionsDone } from '@/lib/reviews/rules'
 import fallbackTestimonials, { type Testimonial } from '@/lib/testimonials'
 
 /**
@@ -110,6 +110,52 @@ export async function resendReviewRequest(
     .eq('status', 'requested')
   if (saveError) return { ok: false, error: saveError.message, status: 500 }
   return sendReviewEmail(booking, row.session_number, token, origin)
+}
+
+/**
+ * Admin's "Send review link" for one session of a booking, for sessions marked
+ * done before reviews existed, or for a student who has no account (and so no
+ * dashboard). Sends the first link, or a new one if the student was asked but
+ * hasn't written it yet. Refuses a session that isn't done or is already reviewed.
+ */
+export async function sendReviewLinkForSession(
+  admin: SupabaseClient, bookingId: string, sessionNumber: number, origin: string,
+): Promise<ReviewRequestResult> {
+  const { data: booking, error: bookingError } = await admin
+    .from('coaching_bookings')
+    .select('id, name, email, service, status, sessions_used')
+    .eq('id', bookingId)
+    .maybeSingle()
+  if (bookingError) return { ok: false, error: bookingError.message, status: 500 }
+  if (!booking) return { ok: false, error: 'Booking not found', status: 404 }
+  if (!booking.email) return { ok: false, error: 'This booking has no email address', status: 409 }
+
+  const { data: row, error: rowError, status: rowStatus } = await admin
+    .from('session_reviews')
+    .select('id, status')
+    .eq('booking_id', bookingId)
+    .eq('session_number', sessionNumber)
+    .maybeSingle()
+  if (rowError) {
+    if (isReviewsMissing(rowError, rowStatus)) {
+      return { ok: false, error: 'The session_reviews table doesn\u2019t exist yet: run the reviews SQL first', status: 503 }
+    }
+    return { ok: false, error: rowError.message, status: 500 }
+  }
+
+  const done = sessionsDone(booking.status, booking.sessions_used, sessionsTotal(booking.service))
+  const existing = row && isReviewStatus(row.status) ? row.status : null
+  const action = reviewLinkAction(sessionNumber, done, existing)
+  if (action === 'not_done') return { ok: false, error: `Session ${sessionNumber} isn\u2019t marked done yet`, status: 409 }
+  if (action === 'reviewed') return { ok: false, error: 'This session has already been reviewed', status: 409 }
+  if (action === 'resend' && row) {
+    return resendReviewRequest(admin, row.id, origin)
+  }
+
+  const result = await requestReview(admin, booking as BookingForReview, sessionNumber, origin)
+  // Another save asked for this session a moment ago: nothing new was saved or sent.
+  if (result.ok && !result.sent) return { ok: false, error: 'This session was just asked for a review; refresh and try again', status: 409 }
+  return result
 }
 
 async function sendReviewEmail(

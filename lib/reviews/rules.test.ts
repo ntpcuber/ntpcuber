@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  REVIEW_COMMENT_MAX, displayName, isReviewStatus, isReviewToken, parseReviewInput, sessionToRequest, sessionsDone,
+  REVIEW_COMMENT_MAX, displayName, isReviewStatus, isReviewToken, parseReviewInput, reviewLinkAction, sessionToRequest, sessionsDone,
 } from './rules.ts'
 
 test('sessions done: completed counts all, pending none, otherwise the counter', () => {
@@ -76,4 +76,21 @@ test('review codes and statuses', () => {
   assert.ok(!isReviewToken(null))
   assert.ok(isReviewStatus('approved'))
   assert.ok(!isReviewStatus('deleted'))
+})
+
+test('send review link: only for done sessions, once per session', () => {
+  // A finished 1-hour session, never asked
+  assert.equal(reviewLinkAction(1, 1, null), 'send')
+  // Pack with 2 of 4 done: sessions 3 and 4 can't be reviewed yet
+  assert.equal(reviewLinkAction(2, 2, undefined), 'send')
+  assert.equal(reviewLinkAction(3, 2, null), 'not_done')
+  assert.equal(reviewLinkAction(1, 0, null), 'not_done')
+  assert.equal(reviewLinkAction(0, 4, null), 'not_done')
+  assert.equal(reviewLinkAction(1.5, 4, null), 'not_done')
+  // Asked before but not written: a new link
+  assert.equal(reviewLinkAction(1, 4, 'requested'), 'resend')
+  // Already written, whatever happened to it
+  assert.equal(reviewLinkAction(1, 4, 'pending'), 'reviewed')
+  assert.equal(reviewLinkAction(1, 4, 'approved'), 'reviewed')
+  assert.equal(reviewLinkAction(1, 4, 'hidden'), 'reviewed')
 })

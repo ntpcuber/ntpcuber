@@ -11,6 +11,7 @@ import {
   toBangkokInput,
 } from '@/lib/coaching/status'
 import { eventsLabel } from '@/lib/coaching/events'
+import { isReviewStatus, reviewLinkAction, sessionsDone } from '@/lib/reviews/rules'
 
 interface Booking {
   id: string; name: string; email: string; service: string; wca_event?: string
@@ -648,6 +649,14 @@ export default function AdminPage() {
                 showToast={showToast}
               />
             )}
+            <ReviewLinks
+              booking={detail}
+              reviews={reviews}
+              available={reviewsAvailable}
+              adminFetch={adminFetch}
+              showToast={showToast}
+              reload={loadReviews}
+            />
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-[#1a1f1f]">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[9px] uppercase text-neutral-500 dark:text-[#7c8787]">Status</span>
@@ -902,6 +911,80 @@ function PackWeeks({ booking, adminFetch, onCalendarError, showToast }: {
   )
 }
 
+// "Send review link" for each session of a booking that's marked done: for
+// sessions done before reviews existed, and for students without an account
+// (no dashboard to review from). Marking a session done still emails the link
+// by itself; this is for the ones that never got one.
+function ReviewLinks({ booking, reviews, available, adminFetch, showToast, reload }: {
+  booking: Booking
+  reviews: ReviewRow[]
+  available: boolean | null
+  adminFetch: AdminFetch
+  showToast: (msg: string, ms?: number) => void
+  reload: () => Promise<void>
+}) {
+  const [busy, setBusy] = useState(0)
+  const total = sessionsTotal(booking.service)
+  const done = sessionsDone(booking.status, booking.sessions_used, total)
+  if (available !== true || done === 0) return null
+
+  const label = (n: number) => total > 1 ? `Session ${n}` : 'Session'
+  const statusOf = (n: number) => {
+    const r = reviews.find(r => r.booking_id === booking.id && r.session_number === n)
+    return r && isReviewStatus(r.status) ? r.status : null
+  }
+
+  async function send(n: number, again: boolean) {
+    const who = booking.email || 'the student'
+    const question = again
+      ? `Email ${who} a new review link for ${label(n).toLowerCase()}?\n\nThe link in the earlier email stops working.`
+      : `Email ${who} a review link for ${label(n).toLowerCase()}?`
+    if (!confirm(question)) return
+    setBusy(n)
+    const { error } = await adminFetch(`/api/admin/bookings/${booking.id}/review`, 'POST', { session: n })
+    setBusy(0)
+    await reload()
+    if (error) { showToast('Review link not sent: ' + error, 10000); return }
+    showToast('Review link emailed to ' + who)
+  }
+
+  const labelCls = 'font-mono text-[9px] uppercase tracking-widest text-neutral-500 block mb-1.5 dark:text-[#7c8787]'
+  const btnCls = 'shrink-0 px-3 py-1 border rounded-lg text-[11px] font-semibold disabled:opacity-40'
+
+  return (
+    <div className="pt-4 mb-5 border-t border-neutral-200 dark:border-[#1a1f1f] space-y-2">
+      <span className={labelCls}>Review links</span>
+      <ul className="space-y-1.5">
+        {Array.from({ length: done }, (_, i) => i + 1).map(n => {
+          const action = reviewLinkAction(n, done, statusOf(n))
+          return (
+            <li key={n} className="flex items-center justify-between gap-3 text-[12px] text-neutral-800 dark:text-[#d4d8d8]">
+              <span>
+                {label(n)}
+                <span className="ml-2 text-[11px] text-neutral-500 dark:text-[#7c8787]">
+                  {action === 'reviewed' ? 'Reviewed' : action === 'resend' ? 'Asked, not written yet' : 'Not asked'}
+                </span>
+              </span>
+              {action === 'send' && (
+                <button onClick={() => send(n, false)} disabled={busy !== 0}
+                  className={`${btnCls} bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-400/10 dark:border-amber-400/30 dark:text-amber-200`}>
+                  {busy === n ? 'Sending…' : 'Send review link'}
+                </button>
+              )}
+              {action === 'resend' && (
+                <button onClick={() => send(n, true)} disabled={busy !== 0}
+                  className={`${btnCls} border-neutral-300 text-neutral-600 dark:border-[#242b2b] dark:text-[#a3abab]`}>
+                  {busy === n ? 'Sending…' : 'Email link again'}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 // ─── Reviews ─────────────────────────────────────────────────────────────────
 
 type ReviewFilter = 'pending' | 'approved' | 'hidden' | 'requested' | 'all'
@@ -980,6 +1063,7 @@ function ReviewsPanel({ reviews, available, loadError, adminFetch, showToast, on
       </div>
       <p className="text-[11px] text-neutral-500 dark:text-[#7c8787] mb-4">
         Marking a session done (the Sessions done counter, or setting a booking to Completed) emails the student a review link.
+        For sessions done before reviews existed, open the booking and press Send review link.
         Approved reviews show on the home and coaching pages, newest first.
       </p>
       {shown.length === 0 ? (

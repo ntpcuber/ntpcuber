@@ -84,3 +84,20 @@ export function parseReviewInput(body: Record<string, unknown>): { ok: true; rev
 export function isReviewToken(v: unknown): v is string {
   return typeof v === 'string' && /^[A-Za-z0-9_-]{32}$/.test(v)
 }
+
+/**
+ * What admin's "Send review link" can do for one session of a booking:
+ * - 'not_done': the session isn't done yet, so it can't be reviewed
+ * - 'send':     never asked, never reviewed: save a request and email the link
+ * - 'resend':   asked but not written yet: email a new link (the old one stops working)
+ * - 'reviewed': already written (waiting, on the site or hidden): nothing to send
+ */
+export type ReviewLinkAction = 'not_done' | 'send' | 'resend' | 'reviewed'
+
+export function reviewLinkAction(
+  sessionNumber: number, done: number, existing: ReviewStatus | null | undefined,
+): ReviewLinkAction {
+  if (!Number.isInteger(sessionNumber) || sessionNumber < 1 || sessionNumber > done) return 'not_done'
+  if (!existing) return 'send'
+  return existing === 'requested' ? 'resend' : 'reviewed'
+}
