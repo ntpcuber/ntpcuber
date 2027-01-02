@@ -48,9 +48,30 @@ export function wcaLinkProblem(message: string): WcaLinkProblem {
   return 'failed'
 }
 
-// Linking leaves the site and comes back to /dashboard, so a note in
-// sessionStorage tells the dashboard that the result is about the WCA.
-const KEY = 'ntp:wcaLinking'
+/** True when a new person only has to confirm their email: good news, not a failure. */
+export function wcaNeedsConfirmation(error: string): boolean {
+  return /confirmation email has been sent/i.test(error)
+}
+
+/** What /login says when "Continue with WCA" comes back with an error. */
+export function wcaSignInMessage(error: string): string {
+  if (wcaNeedsConfirmation(error)) {
+    return 'Almost there! We sent a confirmation link to your WCA email. Open it to finish creating your account. You only need to do this once.'
+  }
+  if (/belongs to an existing account|verify the email with/i.test(error)) {
+    return 'You already have an account here with your WCA email. Sign in with your password or Google, then link your WCA account on your dashboard. After that, you can sign in with the WCA.'
+  }
+  if (/only request this after|rate limit/i.test(error)) {
+    return 'We already sent a confirmation link to your WCA email. Please check your inbox and spam folder, or try again in a few minutes.'
+  }
+  if (/denied/i.test(error)) return 'Signing in with the WCA was cancelled.'
+  return 'Signing in with the WCA didn\u2019t work. Please try again, or use another way to sign in.'
+}
+
+// Linking and signing in both leave the site and come back to /dashboard, so a
+// note in sessionStorage says what the result in the address is about.
+export type WcaTrip = 'link' | 'sign-in'
+const KEY = 'ntp:wcaTrip'
 const MAX_AGE_MS = 15 * 60 * 1000
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -59,15 +80,15 @@ function defaultStore(): Store | null {
   try { return typeof sessionStorage === 'undefined' ? null : sessionStorage } catch { return null }
 }
 
-export function rememberWcaLinking(store = defaultStore(), now = Date.now()): void {
-  try { store?.setItem(KEY, String(now)) } catch { /* storage blocked: no message on return */ }
+export function rememberWcaTrip(trip: WcaTrip, store = defaultStore(), now = Date.now()): void {
+  try { store?.setItem(KEY, `${trip}:${now}`) } catch { /* storage blocked: no message on return */ }
 }
 
-/** True once, when the person has just come back from linking. */
-export function takeWcaLinking(store = defaultStore(), now = Date.now()): boolean {
+/** True once, when the person has just come back from this kind of trip. */
+export function takeWcaTrip(trip: WcaTrip, store = defaultStore(), now = Date.now()): boolean {
   try {
-    const at = store?.getItem(KEY)
-    if (!at) return false
+    const [kind, at] = (store?.getItem(KEY) ?? '').split(':')
+    if (kind !== trip) return false
     store?.removeItem(KEY)
     const age = now - Number(at)
     return age >= 0 && age <= MAX_AGE_MS

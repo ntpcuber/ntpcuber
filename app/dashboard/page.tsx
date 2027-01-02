@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getUser, supabase, WCA_LINKING_ON } from '@/lib/supabase'
+import { displayName } from '@/lib/auth/displayName'
 import { takeNextAfterGoogle } from '@/lib/auth/nextPath'
 import type { User } from '@supabase/supabase-js'
 import WcaAccountCard from '@/components/WcaAccountCard'
@@ -173,7 +174,7 @@ export default function DashboardPage() {
     </div>
   )
 
-  const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
+  const name = displayName(user?.user_metadata, user?.email)
   const initials = name.slice(0, 2).toUpperCase()
   const avatar = user?.user_metadata?.avatar_url as string | undefined
   const joined = new Date(user?.created_at || '').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })

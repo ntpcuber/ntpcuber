@@ -2,6 +2,7 @@
 // Admin-only: looks up emails, names and linked WCA accounts in Supabase Auth
 // for a list of user IDs.
 import { NextResponse } from 'next/server'
+import { displayName } from '@/lib/auth/displayName'
 import { wcaAccount } from '@/lib/wca/account'
 import { requireAdmin, readJsonObject, jsonError, UUID_RE } from '@/lib/server/adminAuth'
 
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     return {
       id: ids[i],
       email: u?.email ?? '—',
-      name: u?.user_metadata?.full_name ?? u?.email?.split('@')[0] ?? '—',
+      name: displayName(u?.user_metadata, u?.email) || '—',
       // null = nothing linked; undefined (left out of the JSON) = the lookup failed
       wca: u ? wcaAccount(u.identities) : undefined,
     }

@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLang } from '@/context/LanguageContext'
 import { supabase, signOut } from '@/lib/supabase'
+import { displayName } from '@/lib/auth/displayName'
 import type { User } from '@supabase/supabase-js'
 import { useTheme } from '@/context/ThemeContext'
 
@@ -81,7 +82,7 @@ export default function Navbar() {
   const t = (en: string, th: string) => lang === 'th' ? th : en
 
   const isAdmin = (user?.app_metadata as Record<string, unknown>)?.is_admin === true
-  const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
+  const name = displayName(user?.user_metadata, user?.email)
   const initials = name.slice(0, 2).toUpperCase()
   const avatar = user?.user_metadata?.avatar_url as string | undefined
 

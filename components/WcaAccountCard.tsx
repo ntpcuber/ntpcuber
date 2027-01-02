@@ -5,7 +5,7 @@ import type { UserIdentity } from '@supabase/supabase-js'
 import { authLinkOnLoad, forgetAuthLink, getUser, linkWca, supabase } from '@/lib/supabase'
 import { rememberNextForGoogle } from '@/lib/auth/nextPath'
 import {
-  rememberWcaLinking, takeWcaLinking, wcaAccount, wcaLinkProblem, wcaProfileUrl, WCA_PROVIDER, type WcaLinkProblem,
+  rememberWcaTrip, takeWcaTrip, wcaAccount, wcaLinkProblem, wcaProfileUrl, WCA_PROVIDER, type WcaLinkProblem,
 } from '@/lib/wca/account'
 
 const T = {
@@ -15,7 +15,7 @@ const T = {
     link: 'Link WCA account',
     opening: 'Opening the WCA…',
     linked: 'Linked',
-    noId: 'No WCA ID yet. You get one at your first competition. After that, unlink and link again to show it here.',
+    noId: 'No WCA ID yet. You get one at your first competition. After that, sign in with the WCA once to show it here.',
     unlink: 'Unlink',
     unlinking: 'Unlinking…',
     confirmUnlink: 'Unlink your WCA account? Your bookings and courses stay as they are.',
@@ -35,7 +35,7 @@ const T = {
     link: 'เชื่อมบัญชี WCA',
     opening: 'กำลังเปิดเว็บ WCA…',
     linked: 'เชื่อมแล้ว',
-    noId: 'ยังไม่มี WCA ID คุณจะได้รับเมื่อแข่งครั้งแรก หลังจากนั้นให้ยกเลิกการเชื่อมแล้วเชื่อมใหม่เพื่อแสดงที่นี่',
+    noId: 'ยังไม่มี WCA ID คุณจะได้รับเมื่อแข่งครั้งแรก หลังจากนั้นให้เข้าสู่ระบบด้วย WCA หนึ่งครั้งเพื่อแสดงที่นี่',
     unlink: 'ยกเลิกการเชื่อม',
     unlinking: 'กำลังยกเลิก…',
     confirmUnlink: 'ยกเลิกการเชื่อมบัญชี WCA ใช่ไหม? การจองและคอร์สของคุณจะยังอยู่เหมือนเดิม',
@@ -65,7 +65,7 @@ export default function WcaAccountCard({ initialIdentities, lang }: {
 
   // Back from the WCA: say how it went.
   useEffect(() => {
-    if (!takeWcaLinking()) return
+    if (!takeWcaTrip('link')) return
     const error = authLinkOnLoad()?.error
     forgetAuthLink()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can only be read in the browser
@@ -84,11 +84,11 @@ export default function WcaAccountCard({ initialIdentities, lang }: {
     setBusy(true); setDone(null); setProblem(null)
     // An abandoned Google sign-in must not redirect the return to /dashboard.
     rememberNextForGoogle(null)
-    rememberWcaLinking()
+    rememberWcaTrip('link')
     try {
       await linkWca()
     } catch (err: unknown) {
-      takeWcaLinking()
+      takeWcaTrip('link')
       setProblem(wcaLinkProblem(err instanceof Error ? err.message : ''))
       setBusy(false)
     }

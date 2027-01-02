@@ -56,8 +56,16 @@ export async function signInWithGoogle() {
   if (error) throw error
 }
 
-/** WCA linking is hidden until this is set to "on" (see README, "WCA account linking"). */
+/** WCA sign-in and linking are hidden until this is set to "on" (see README, "WCA sign-in and linking"). */
 export const WCA_LINKING_ON = process.env.NEXT_PUBLIC_WCA_LINKING === 'on'
+
+export async function signInWithWca() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: WCA_PROVIDER,
+    options: { redirectTo: `${window.location.origin}/dashboard`, scopes: 'openid profile email' },
+  })
+  if (error) throw error
+}
 
 /** Sends the signed-in student to the WCA to link their account, then back to /dashboard. */
 export async function linkWca() {

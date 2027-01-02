@@ -5,8 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   signIn, signUp, signInWithGoogle, getUser, supabase, setNewPassword, authLinkOnLoad, forgetAuthLink,
+  WCA_LINKING_ON,
 } from '@/lib/supabase'
 import { rememberNextForGoogle, safeNext } from '@/lib/auth/nextPath'
+import { takeWcaTrip, wcaNeedsConfirmation, wcaSignInMessage } from '@/lib/wca/account'
+import WcaSignInButton from '@/components/WcaSignInButton'
 
 export default function LoginClient() {
   const router = useRouter()
@@ -27,7 +30,9 @@ export default function LoginClient() {
     const link = authLinkOnLoad()
     if (link?.recovery) { resetRef.current = true; setResetMode(true) }
     else if (link?.error) {
-      setError(`That email link didn't work: ${link.error}. You can ask for a new one below.`)
+      // A WCA sign-in that failed comes back to /dashboard, which sends people here.
+      if (takeWcaTrip('sign-in')) (wcaNeedsConfirmation(link.error) ? setSuccess : setError)(wcaSignInMessage(link.error))
+      else setError(`That email link didn't work: ${link.error}. You can ask for a new one below.`)
       forgetAuthLink()
     }
 
@@ -234,6 +239,9 @@ export default function LoginClient() {
             </svg>
             Continue with Google
           </button>
+          {WCA_LINKING_ON && (
+            <WcaSignInButton next={searchParams.get('next')} onError={message => { setSuccess(''); setError(message) }} />
+          )}
           </>)}
         </div>
 

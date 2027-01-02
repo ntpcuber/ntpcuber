@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLang } from '@/context/LanguageContext'
 import { supabase, getUser } from '@/lib/supabase'
+import { displayName } from '@/lib/auth/displayName'
 import Link from 'next/link'
 import type { Testimonial } from '@/lib/testimonials'
 import TestimonialsStack from '@/components/TestimonialsStack'
@@ -585,7 +586,7 @@ export default function CoachingClient({ pricing, pricingPreview, testimonials }
     getUser().then(async user => {
       if (!user) return
       setIsLoggedIn(true)
-      if (!name) setName(user.user_metadata?.full_name || '')
+      if (!name) setName(displayName(user.user_metadata))
       if (!email) setEmail(user.email || '')
 
       // Same check as the server (/api/bookings): a confirmed, ongoing or completed
