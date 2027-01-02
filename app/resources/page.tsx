@@ -8,6 +8,9 @@ const content = {
   en: {
     heroTitle: 'My Cubing Resources',
     heroDesc: 'Algorithm sets I use, organized by event and difficulty, designed for efficient practice.',
+    sectionNotation: 'Learn Notation',
+    notation3x3: 'Notation: 3×3, 2×2, Skewb, Megaminx',
+    notation3x3Desc: 'Tap a move and watch a 3D puzzle turn exactly as it means. Covers WCA notation for each puzzle, plus Rubikskewb notation for Skewb.',
     section2x2: '2×2 Cube: EG Method',
     section3x3: '3×3 Cube',
     sectionMega: 'Megaminx: 4 Look Last Layer',
@@ -16,6 +19,9 @@ const content = {
   th: {
     heroTitle: 'คลังสูตรรูบิก',
     heroDesc: 'รวมเซตสูตรที่ผมใช้ แบ่งตามประเภทและความยาก เพื่อการฝึกซ้อมที่มีประสิทธิภาพ',
+    sectionNotation: 'เรียนสัญลักษณ์การหมุน',
+    notation3x3: 'สัญลักษณ์: 3×3, 2×2, Skewb, Megaminx',
+    notation3x3Desc: 'กดท่าหมุนแล้วดูรูบิก 3 มิติหมุนตามความหมายจริง ครอบคลุมสัญลักษณ์แบบ WCA ของแต่ละประเภท และสัญลักษณ์แบบ Rubikskewb สำหรับ Skewb',
     section2x2: 'รูบิก 2×2: วิธี EG',
     section3x3: 'รูบิก 3×3',
     sectionMega: 'Megaminx: แก้แถวสุดท้ายด้วย 4 ขั้นตอน',
@@ -55,6 +61,26 @@ export default function ResourcesPage() {
         <div className="max-w-6xl mx-auto px-6">
           <h1 className="text-4xl md:text-6xl font-bold mb-6 text-neutral-900 dark:text-white">{c.heroTitle}</h1>
           <p className="text-neutral-600 dark:text-neutral-400 max-w-2xl text-lg">{c.heroDesc}</p>
+        </div>
+      </section>
+
+      {/* Notation (one card per puzzle as more are added) */}
+      <section id="notation" className="py-20 bg-neutral-100 dark:bg-neutral-900">
+        <div className="max-w-6xl mx-auto px-6">
+          <h2 className="reveal text-3xl font-semibold mb-10 text-neutral-900 dark:text-white">{c.sectionNotation}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+            <Link href="/resources/notation" className="block h-full reveal">
+              <div className="h-full bg-white dark:bg-neutral-950 rounded-xl p-6 border border-neutral-200 dark:border-neutral-800 hover:border-indigo-500 transition">
+                <h3 className="text-xl font-semibold mb-2 text-neutral-900 dark:text-white">{c.notation3x3}</h3>
+                <p className="text-neutral-600 dark:text-neutral-400 text-sm">{c.notation3x3Desc}</p>
+                <div className="mt-5 flex flex-wrap gap-2" aria-hidden>
+                  {['R', "U'", 'Rw', 'M', 'R++', 'f'].map(m => (
+                    <span key={m} className="font-mono text-sm px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{m}</span>
+                  ))}
+                </div>
+              </div>
+            </Link>
+          </div>
         </div>
       </section>
 
