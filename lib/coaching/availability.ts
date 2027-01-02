@@ -20,6 +20,8 @@ export const COACHING_RULES: SlotRules = {
   timeOff: [
     // New Year break: Wed 30 Dec 2026 to Fri 1 Jan 2027, all three days.
     { start: '2026-12-30T00:00:00+07:00', end: '2027-01-02T00:00:00+07:00' },
+    // Sat 2 and Sun 3 Jan 2027, both whole days.
+    { start: '2027-01-02T00:00:00+07:00', end: '2027-01-04T00:00:00+07:00' },
   ],
 
   stepMin: 30,       // offer a start time every 30 minutes
