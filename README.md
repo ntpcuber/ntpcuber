@@ -63,4 +63,20 @@ lib/
 3. Add env vars: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 4. Deploy — zero config needed
 
+## WCA account linking
+Students can link their WCA account from the dashboard, and the admin booking details show their WCA ID. It stays hidden until the last step below.
+
+1. **Supabase:** Authentication → Sign In / Providers → **New Provider** → **Auto-discovery (OIDC)**. Copy the **Callback URL** it shows (`https://<project>.supabase.co/auth/v1/callback`) and keep the page open.
+2. **WCA:** sign in, open <https://www.worldcubeassociation.org/oauth/applications> and create an application. Paste the callback URL as the redirect URI, and use the scopes `openid profile email`.
+3. **Supabase:** fill in the provider and create it:
+   - Identifier: `custom:wca` (exactly this, the code looks for it)
+   - Client ID and Client Secret: from the WCA application. Keep the secret in Supabase only.
+   - Issuer URL: `https://www.worldcubeassociation.org`
+   - Scopes: `openid profile email`
+4. **Supabase:** turn on **manual linking** in the Authentication settings. Check that `https://<site>/dashboard` is an allowed redirect URL (Google sign-in already uses it).
+5. **Vercel:** set `NEXT_PUBLIC_WCA_LINKING` to `on` and redeploy. Remove it and redeploy to hide the feature again.
+6. **Test** with a student account. Admin accounts are sent from `/dashboard` to `/admin`, so they never see the card.
+
+The WCA ID is read from the linked sign-in (`auth.identities`), not from `user_metadata`, which users can edit. It is saved when the student links, so someone who gets their first WCA ID later has to unlink and link again.
+
 > **Note on fonts:** `next/font/google` is used in production (Vercel auto-downloads fonts at build time). The current layout uses a `<link>` tag fallback for local development compatibility.

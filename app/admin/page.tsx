@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase, getUser } from '@/lib/supabase'
+import { supabase, getUser, WCA_LINKING_ON } from '@/lib/supabase'
+import { wcaProfileUrl, type WcaAccount } from '@/lib/wca/account'
 import { BEGINNER_COURSE_SLUG, COURSE_LESSONS } from '@/lib/beginnerCourse'
 import type { CourseProgressRow } from '@/lib/courseProgress'
 import {
@@ -14,7 +15,7 @@ import { eventsLabel } from '@/lib/coaching/events'
 import { isReviewStatus, reviewLinkAction, reviewableSessions } from '@/lib/reviews/rules'
 
 interface Booking {
-  id: string; name: string; email: string; service: string; wca_event?: string
+  id: string; user_id?: string | null; name: string; email: string; service: string; wca_event?: string
   available_days?: string[]; booked_at: string; amount_thb?: number; status: string
   video_link?: string; preferred_time?: string; secondary_time?: string; goal?: string
   meet_link?: string | null; session_at?: string | null; sessions_used?: number
@@ -633,6 +634,7 @@ export default function AdminPage() {
               {detail.video_link && (
                 <div><p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#7c8787]">Video</p><a href={detail.video_link} target="_blank" className="text-green-600 dark:text-green-400">Open ↗</a></div>
               )}
+              {WCA_LINKING_ON && <WcaField key={detail.id} userId={detail.user_id} adminFetch={adminFetch} />}
             </div>
             <SessionEditor
               key={`${detail.id}|${detail.meet_link ?? ''}|${detail.session_at ?? ''}`}
@@ -810,6 +812,39 @@ const SKIP_REASON: Record<SkipReason, string> = {
   taken: 'another student has this time',
   time_off: 'a day off',
   past_use_by: 'after the promo use-by date',
+}
+
+// The student's linked WCA account, read on the server from the WCA sign-in itself.
+function WcaField({ userId, adminFetch }: { userId?: string | null; adminFetch: AdminFetch }) {
+  const [wca, setWca] = useState<WcaAccount | null | 'loading' | 'error'>('loading')
+
+  useEffect(() => {
+    if (!userId) return
+    let current = true
+    adminFetch<{ wca?: WcaAccount | null }[]>('/api/admin/users', 'POST', { ids: [userId] }).then(({ data }) => {
+      if (!current) return
+      const found = data?.[0]?.wca
+      setWca(found === undefined ? 'error' : found)
+    })
+    return () => { current = false }
+  }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="min-w-0">
+      <p className="font-mono text-[9px] uppercase tracking-widest text-neutral-500 mb-0.5 dark:text-[#7c8787]">WCA ID</p>
+      {userId && wca && typeof wca === 'object' && wca.wcaId ? (
+        <a href={wcaProfileUrl(wca.wcaId)} target="_blank" rel="noopener noreferrer" className="text-green-600 dark:text-green-400">{wca.wcaId} ↗</a>
+      ) : (
+        <p className="text-neutral-800 dark:text-[#d4d8d8]">
+          {!userId ? 'Booked without an account'
+            : wca === 'loading' ? '…'
+            : wca === 'error' ? 'Could not load'
+            : wca === null ? 'Not linked'
+            : 'Linked, no WCA ID yet'}
+        </p>
+      )}
+    </div>
+  )
 }
 
 // Mastery Pack: the weeks held in the calendar, and "Add remaining weeks" for

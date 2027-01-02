@@ -1,6 +1,8 @@
 // app/api/admin/users/route.ts
-// Admin-only: looks up emails/names in Supabase Auth for a list of user IDs.
+// Admin-only: looks up emails, names and linked WCA accounts in Supabase Auth
+// for a list of user IDs.
 import { NextResponse } from 'next/server'
+import { wcaAccount } from '@/lib/wca/account'
 import { requireAdmin, readJsonObject, jsonError, UUID_RE } from '@/lib/server/adminAuth'
 
 const MAX_IDS = 200
@@ -29,6 +31,8 @@ export async function POST(req: Request) {
       id: ids[i],
       email: u?.email ?? '—',
       name: u?.user_metadata?.full_name ?? u?.email?.split('@')[0] ?? '—',
+      // null = nothing linked; undefined (left out of the JSON) = the lookup failed
+      wca: u ? wcaAccount(u.identities) : undefined,
     }
   })
 

@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { getUser, supabase } from '@/lib/supabase'
+import { getUser, supabase, WCA_LINKING_ON } from '@/lib/supabase'
 import { takeNextAfterGoogle } from '@/lib/auth/nextPath'
 import type { User } from '@supabase/supabase-js'
+import WcaAccountCard from '@/components/WcaAccountCard'
 import { useLang } from '@/context/LanguageContext'
 import { fmtDate, promoUseBy, PROMO_USE_BY } from '@/lib/coaching/pricing'
 import {
@@ -210,6 +211,8 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {WCA_LINKING_ON && user && <WcaAccountCard initialIdentities={user.identities ?? []} lang={lang} />}
 
         <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
 
