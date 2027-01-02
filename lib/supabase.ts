@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { readAuthLink, type AuthLinkInfo } from '@/lib/auth/recoveryLink'
+import { WCA_PROVIDER } from '@/lib/wca/account'
 
 // Read the email link's #… before the client below reads it and clears it, so
 // /login can tell a password reset link apart from an ordinary sign-in.
@@ -51,6 +52,26 @@ export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/dashboard` },
+  })
+  if (error) throw error
+}
+
+/** WCA sign-in and linking are hidden until this is set to "on" (see README, "WCA sign-in and linking"). */
+export const WCA_LINKING_ON = process.env.NEXT_PUBLIC_WCA_LINKING === 'on'
+
+export async function signInWithWca() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: WCA_PROVIDER,
+    options: { redirectTo: `${window.location.origin}/dashboard`, scopes: 'openid profile email' },
+  })
+  if (error) throw error
+}
+
+/** Sends the signed-in student to the WCA to link their account, then back to /dashboard. */
+export async function linkWca() {
+  const { error } = await supabase.auth.linkIdentity({
+    provider: WCA_PROVIDER,
+    options: { redirectTo: `${window.location.origin}/dashboard`, scopes: 'openid profile email' },
   })
   if (error) throw error
 }
