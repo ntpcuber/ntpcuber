@@ -185,11 +185,15 @@ export default function Navbar() {
             {resOpen && (
               <div id="resources-menu" className="absolute top-full left-0 pt-2 min-w-[240px] z-50">
                 <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-2xl py-2">
-                  {RESOURCE_GROUPS.map((g, gi) => (
-                    <div
-                      key={g.label}
-                      className={gi > 0 ? 'mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-800' : ''}
-                    >
+                  <Link
+                    href="/resources/notation"
+                    onClick={closeAll}
+                    className="block px-5 py-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-indigo-400 transition-colors text-sm"
+                  >
+                    {t('Puzzle Notation', 'สัญลักษณ์การหมุน')}
+                  </Link>
+                  {RESOURCE_GROUPS.map(g => (
+                    <div key={g.label} className="mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-800">
                       <p className="px-5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
                         {g.label}
                       </p>
@@ -338,6 +342,9 @@ export default function Navbar() {
                 <div className="pb-3 pl-3 space-y-3">
                   <Link href="/resources" onClick={closeAll} className="block text-sm font-semibold text-indigo-500">
                     {t('All resources', 'ดูทั้งหมด')}
+                  </Link>
+                  <Link href="/resources/notation" onClick={closeAll} className="block py-1.5 text-sm text-neutral-600 dark:text-neutral-400 hover:text-indigo-400 transition-colors">
+                    {t('Puzzle Notation', 'สัญลักษณ์การหมุน')}
                   </Link>
                   {RESOURCE_GROUPS.map(g => (
                     <div key={g.label}>
